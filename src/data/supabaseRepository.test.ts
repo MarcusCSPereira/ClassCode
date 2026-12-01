@@ -401,4 +401,34 @@ describe('supabaseRepository', () => {
 
     await expect(repo.myActivity()).rejects.toThrow('Resposta inválida do backend');
   });
+
+  it('lista e salva listas de exercícios pelo servidor', async () => {
+    const listRow = {
+      id: 'list-1',
+      classroomId: 'class-1',
+      title: 'Lista 01 — Fundamentos',
+      description: 'Aquecimento inicial.',
+      dueAt: '2026-12-10T23:59:59.000Z',
+      published: true,
+      problemIds: ['problem-1', 'problem-2'],
+    };
+    const rpc = vi
+      .fn<SupabaseRpcClient['rpc']>()
+      .mockResolvedValueOnce({ data: [listRow], error: null })
+      .mockResolvedValueOnce({ data: 'list-1', error: null });
+    const repo = createSupabaseRepository({ rpc });
+
+    await expect(repo.listProblemLists()).resolves.toEqual([listRow]);
+    const payload = {
+      classroomId: 'class-1',
+      title: 'Lista 01 — Fundamentos',
+      description: 'Aquecimento inicial.',
+      dueAt: '2026-12-10T23:59:59.000Z',
+      published: true,
+      problemIds: ['problem-1', 'problem-2'],
+    };
+    await expect(repo.saveProblemList(payload)).resolves.toBe('list-1');
+    expect(rpc).toHaveBeenNthCalledWith(1, 'list_problem_lists', undefined);
+    expect(rpc).toHaveBeenNthCalledWith(2, 'save_problem_list', { payload });
+  });
 });

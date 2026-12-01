@@ -313,4 +313,51 @@ describe('repositório da demonstração', () => {
     expect(await rejection(repo.joinClassroom(code))).toBe('invalid_invite');
     expect(await repo.joinClassroom(next)).toBe(id);
   });
+
+  it('cria, edita e filtra listas de exercícios por papel na demonstração', async () => {
+    expect(
+      await rejection(
+        repo.saveProblemList({
+          classroomId: 'demo-class',
+          title: 'Lista 01',
+          description: '',
+          published: true,
+          problemIds: ['sum'],
+        }),
+      ),
+    ).toBe('teacher_required');
+
+    store.update((s) => ({ ...s, role: 'teacher' }));
+    const draftId = await repo.saveProblemList({
+      classroomId: 'demo-class',
+      title: 'Lista rascunho',
+      description: 'Ainda em revisão',
+      published: false,
+      problemIds: ['sum', 'parity'],
+    });
+    const pubId = await repo.saveProblemList({
+      classroomId: 'demo-class',
+      title: 'Lista 01',
+      description: 'Fundamentos',
+      published: true,
+      problemIds: ['sum'],
+    });
+    expect(await repo.listProblemLists()).toHaveLength(2);
+
+    await repo.saveProblemList({
+      id: pubId,
+      classroomId: 'demo-class',
+      title: 'Lista 01 revisada',
+      description: 'Fundamentos',
+      published: true,
+      problemIds: ['sum', 'maximum'],
+    });
+
+    store.update((s) => ({ ...s, role: 'student' }));
+    const studentLists = await repo.listProblemLists();
+    expect(studentLists.map((l) => l.id)).toEqual([pubId]);
+    expect(studentLists[0].title).toBe('Lista 01 revisada');
+    expect(studentLists[0].problemIds).toEqual(['sum', 'maximum']);
+    expect(draftId).not.toBe(pubId);
+  });
 });

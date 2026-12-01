@@ -27,15 +27,22 @@ import {
   RepositoryError,
   type EditableProblem,
   type ProblemInput,
+  type ProblemListInput,
   type ProblemSummary,
   type UserProfile,
 } from './data/repository';
 import type { ActivityRow } from './data/repository';
 import { modules, problems } from './lib/catalog';
-import { downloadJson, isPublished, visibleLessons, visibleProblems } from './lib/domain';
+import {
+  downloadJson,
+  isPublished,
+  visibleLessons,
+  visibleProblemLists,
+  visibleProblems,
+} from './lib/domain';
 import { currentModule, moduleStatuses, recommendNext } from './lib/progression';
 import { pageNames, problemIdFromHash, readPage, type Page } from './lib/navigation';
-import type { Classroom, Language, Lesson, Module, Role } from './lib/types';
+import type { Classroom, Language, Lesson, Module, ProblemList, Role } from './lib/types';
 import { useTheme } from './lib/useTheme';
 import Modal from './components/Modal';
 import AuthPanel from './components/AuthPanel';
@@ -53,13 +60,21 @@ import CreateClassModal from './modals/CreateClassModal';
 import CreateLessonModal from './modals/CreateLessonModal';
 import HelpModal from './modals/HelpModal';
 import JoinClassModal from './modals/JoinClassModal';
+import ProblemListModal from './modals/ProblemListModal';
 import ProfileModal from './modals/ProfileModal';
 import PublishProblemModal from './modals/PublishProblemModal';
 import ReportModal from './modals/ReportModal';
 import TopicModal from './modals/TopicModal';
 
 type ModalName =
-  'join' | 'profile' | 'create-class' | 'create-problem' | 'create-lesson' | 'help' | 'report';
+  | 'join'
+  | 'profile'
+  | 'create-class'
+  | 'create-problem'
+  | 'create-lesson'
+  | 'create-list'
+  | 'help'
+  | 'report';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -75,6 +90,7 @@ export default function App() {
   >([]);
   const [remoteProblems, setRemoteProblems] = useState<ProblemSummary[]>([]);
   const [remoteLessons, setRemoteLessons] = useState<Lesson[]>([]);
+  const [remoteProblemLists, setRemoteProblemLists] = useState<ProblemList[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(dataMode === 'remote');
   const [activity, setActivity] = useState<ActivityRow[] | null>(null);
   const [requestedPage, setRequestedPage] = useState<Page>(readPage);
@@ -89,6 +105,7 @@ export default function App() {
   const [visualContextProblemId, setVisualContextProblemId] = useState<string | null>(null);
   // Problem lifecycle dialogs of the teacher panel.
   const [editing, setEditing] = useState<EditableProblem | null>(null);
+  const [editingList, setEditingList] = useState<ProblemList | null>(null);
   const [validating, setValidating] = useState<{ id: string; title: string } | null>(null);
   const [archiving, setArchiving] = useState<ProblemSummary | null>(null);
   const [rotating, setRotating] = useState<Classroom | null>(null);
@@ -101,7 +118,7 @@ export default function App() {
       remoteRequest.current === request && remoteUser.current === sessionUserId;
     setRemoteLoading(true);
     try {
-      const [nextProfile, nextClasses, nextProblems, nextActivity, lessonResult] =
+      const [nextProfile, nextClasses, nextProblems, nextActivity, lessonResult, listResult] =
         await Promise.all([
           repository.getProfile(),
           repository.listClassrooms(),
@@ -109,6 +126,10 @@ export default function App() {
           repository.myActivity(),
           repository.listLessons().then(
             (lessons) => ({ lessons }),
+            (error: unknown) => ({ error }),
+          ),
+          repository.listProblemLists().then(
+            (lists) => ({ lists }),
             (error: unknown) => ({ error }),
           ),
         ]);
@@ -119,6 +140,8 @@ export default function App() {
       setActivity(nextActivity);
       if ('lessons' in lessonResult) setRemoteLessons(lessonResult.lessons);
       else fail(lessonResult.error);
+      if ('lists' in listResult) setRemoteProblemLists(listResult.lists);
+      else fail(listResult.error);
     } catch (error) {
       if (isCurrent()) fail(error);
     } finally {
@@ -139,11 +162,13 @@ export default function App() {
         setRemoteClasses([]);
         setRemoteProblems([]);
         setRemoteLessons([]);
+        setRemoteProblemLists([]);
         setActivity(null);
         setModal(null);
         setTopic(null);
         setSelectedLessonId(null);
         setEditing(null);
+        setEditingList(null);
         setValidating(null);
         setArchiving(null);
         setRotating(null);
@@ -180,6 +205,8 @@ export default function App() {
   const ownedClassIds = new Set(ownedClasses.map((c) => c.id));
   const lessons = dataMode === 'remote' ? remoteLessons : visibleLessons(state);
   const publishedLessons = lessons.filter((lesson) => ownedClassIds.has(lesson.classroomId));
+  const problemLists = dataMode === 'remote' ? remoteProblemLists : visibleProblemLists(state);
+  const ownedProblemLists = problemLists.filter((list) => ownedClassIds.has(list.classroomId));
   const ownedProblems = (dataMode === 'remote' ? allProblems : state.customProblems).filter(
     (problem) => problem.authorClassId && ownedClassIds.has(problem.authorClassId),
   );
@@ -506,6 +533,8 @@ export default function App() {
               classes={myClasses}
               problems={all}
               lessons={lessons}
+              problemLists={problemLists}
+              solved={solved}
               onPrimaryAction={() => setModal(teacher ? 'create-class' : 'join')}
               onOpenProblem={openProblem}
               onOpenLesson={openLesson}
@@ -552,10 +581,13 @@ export default function App() {
             <TeacherContentPage
               classes={ownedClasses}
               lessons={publishedLessons}
+              problemLists={ownedProblemLists}
               problems={ownedProblems}
               onCreateLesson={() => setModal('create-lesson')}
+              onCreateList={() => setModal('create-list')}
               onCreateProblem={() => setModal('create-problem')}
               onOpenLesson={openLesson}
+              onEditList={setEditingList}
               onOpenProblem={openProblem}
               onEditProblem={(p) => void editProblem(p)}
               onPublishProblem={(p) => setValidating({ id: p.id, title: p.title })}
@@ -573,6 +605,7 @@ export default function App() {
                     classes: ownedClasses,
                     problems: ownedProblems,
                     lessons: publishedLessons,
+                    problemLists: ownedProblemLists,
                   },
                   'classcode-conteudo.json',
                 )
@@ -718,7 +751,7 @@ export default function App() {
           onClose={() => setModal(null)}
         />
       )}
-      {(modal === 'create-lesson' || modal === 'create-problem') &&
+      {(modal === 'create-lesson' || modal === 'create-problem' || modal === 'create-list') &&
         teacher &&
         !ownedClasses.length && (
           <Modal title="Publique para uma turma" onClose={() => setModal(null)}>
@@ -744,6 +777,31 @@ export default function App() {
               return null;
             }, describeError)
           }
+        />
+      )}
+      {(modal === 'create-list' || editingList) && teacher && ownedClasses.length > 0 && (
+        <ProblemListModal
+          classes={ownedClasses}
+          problems={dataMode === 'remote' ? ownedProblems : allProblems}
+          initial={editingList ?? undefined}
+          onClose={() => {
+            setModal(null);
+            setEditingList(null);
+          }}
+          onSave={async (list: ProblemListInput) => {
+            try {
+              await repository.saveProblemList(list);
+              if (dataMode === 'remote') await refreshRemote();
+              if (dataMode === 'remote' && remoteUser.current !== sessionUserId) return null;
+              setModal(null);
+              setEditingList(null);
+              navigate('teacher-content');
+              announce(list.id ? 'Lista atualizada.' : 'Lista de exercícios criada.');
+              return null;
+            } catch (error) {
+              return describeError(error);
+            }
+          }}
         />
       )}
       {modal === 'create-problem' && teacher && ownedClasses.length > 0 && (

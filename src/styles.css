@@ -257,9 +257,6 @@ code,
   background: #5964c6;
   border-radius: 50%;
 }
-.teacher-label {
-  margin-top: 24px;
-}
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 34px;
@@ -1569,6 +1566,12 @@ main {
   color: #63708a;
   border-top: 1px solid #dee0f1;
 }
+.class-challenges button span {
+  overflow-wrap: anywhere;
+}
+.class-challenges button svg {
+  flex-shrink: 0;
+}
 .teacher-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1602,10 +1605,8 @@ main {
 .teacher-actions {
   padding: 25px;
 }
-.teacher-actions > p {
-  font-size: 12px;
-  color: #63708a;
-  margin: 8px 0 20px;
+.teacher-actions > h2 {
+  margin-bottom: 16px;
 }
 .teacher-actions > button {
   display: flex;
@@ -1618,6 +1619,8 @@ main {
 }
 .teacher-actions > button > span:nth-child(2) {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .teacher-actions strong {
   display: block;
@@ -1631,20 +1634,24 @@ main {
 }
 .teacher-actions > button > svg {
   color: #63708a;
+  flex-shrink: 0;
 }
-.teacher-info {
-  padding: 30px;
-  background: #dfe1f7;
+.published-content {
+  margin-bottom: 28px;
 }
-.teacher-info h2 {
-  font-size: 26px;
-  line-height: 1.5;
-  margin: 20px 0;
+.published-content > .section-heading {
+  flex-wrap: wrap;
 }
-.teacher-info p {
-  font-size: 12px;
-  color: #63708a;
-  margin-bottom: 27px;
+.published-content .teacher-actions > button:first-child {
+  border-top: 0;
+}
+.lesson-reading {
+  overflow-wrap: anywhere;
+}
+.lesson-content {
+  margin-top: 16px;
+  white-space: pre-wrap;
+  line-height: 1.65;
 }
 /* Class follow-up (CC-19): built on theme tokens, so both themes share these rules. */
 .class-metrics {
@@ -2280,6 +2287,7 @@ main {
 .modal > header h2 {
   font-size: 20px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .form-stack {
   display: flex;
@@ -3243,9 +3251,6 @@ main {
   .info-strip p {
     font-size: 10px;
   }
-  .teacher-info h2 {
-    font-size: 23px;
-  }
 }
 @media (max-width: 430px) {
   main {
@@ -3886,10 +3891,8 @@ main {
 :root[data-theme='dark'] .class-challenges button,
 :root[data-theme='dark'] .teacher-stats svg,
 :root[data-theme='dark'] .teacher-stats span,
-:root[data-theme='dark'] .teacher-actions > p,
 :root[data-theme='dark'] .teacher-actions small,
 :root[data-theme='dark'] .teacher-actions > button > svg,
-:root[data-theme='dark'] .teacher-info p,
 :root[data-theme='dark'] .problem-title p,
 :root[data-theme='dark'] .problem-title-meta > span:last-child,
 :root[data-theme='dark'] .tabs button,
@@ -3977,7 +3980,6 @@ main {
 :root[data-theme='dark'] .pseudocode,
 :root[data-theme='dark'] .pseudocode .highlight,
 :root[data-theme='dark'] .class-code,
-:root[data-theme='dark'] .teacher-info,
 :root[data-theme='dark'] .example-grid pre,
 :root[data-theme='dark'] .hint-number,
 :root[data-theme='dark'] .storage-warning {

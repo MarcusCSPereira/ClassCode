@@ -1,9 +1,10 @@
-import { problems as defaultCatalog } from '../lib/catalog';
+import { modules, problems as defaultCatalog } from '../lib/catalog';
 import {
   belongsToClassroom,
   normalizeClassCode,
   remainingHintSeconds,
   validateProblem,
+  visibleLessons,
   visibleProblems,
 } from '../lib/domain';
 import type { DemoState, Problem } from '../lib/types';
@@ -207,6 +208,27 @@ export function createDemoRepository(
         ...s,
         customProblems: s.customProblems.map((p) => (p.id === problemId ? { ...p, status } : p)),
       }));
+    },
+    async listLessons() {
+      return visibleLessons(state());
+    },
+    async publishLesson(input) {
+      requireTeacher();
+      if (!state().classes.some((c) => c.id === input.classroomId))
+        throw new RepositoryError('owner_required');
+      const title = input.title.trim();
+      const content = input.content.trim();
+      if (
+        !title ||
+        title.length > 100 ||
+        !content ||
+        content.length > 10000 ||
+        !modules.some((module) => module.id === input.moduleId)
+      )
+        throw new RepositoryError('invalid_lesson');
+      const lesson = { ...input, id: crypto.randomUUID(), title, content };
+      store.update((s) => ({ ...s, lessons: [lesson, ...s.lessons] }));
+      return lesson.id;
     },
     async startAttempt(problemId) {
       accessibleProblem(problemId);

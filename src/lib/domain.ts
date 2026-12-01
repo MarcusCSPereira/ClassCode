@@ -18,6 +18,7 @@ export function initialState(now = Date.now()): DemoState {
       },
     ],
     customProblems: [],
+    lessons: [],
     startedAt: {},
     drafts: {},
     hintViews: {},
@@ -92,6 +93,11 @@ export function visibleProblems(catalog: Problem[], state: DemoState): Problem[]
         (isPublished(p) && p.authorClassId && state.joinedClassIds.includes(p.authorClassId)),
     ),
   ];
+}
+export function visibleLessons(state: DemoState) {
+  return state.lessons.filter(
+    (lesson) => state.role === 'teacher' || state.joinedClassIds.includes(lesson.classroomId),
+  );
 }
 export const FICTITIOUS_CLASS_ID = 'demo-ficticia';
 /** Catalog problems have no class: they are the base trail of the seeded demo classes. */

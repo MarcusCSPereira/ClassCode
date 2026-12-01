@@ -1,5 +1,12 @@
 export type Page =
-  'overview' | 'roadmap' | 'problems' | 'visuals' | 'classes' | 'teacher' | 'problem';
+  | 'overview'
+  | 'roadmap'
+  | 'problems'
+  | 'visuals'
+  | 'classes'
+  | 'teacher'
+  | 'teacher-content'
+  | 'problem';
 export const pageNames: Record<Page, string> = {
   overview: 'Visão geral',
   roadmap: 'Minha trilha',
@@ -7,6 +14,7 @@ export const pageNames: Record<Page, string> = {
   visuals: 'Laboratório visual',
   classes: 'Minhas turmas',
   teacher: 'Painel do professor',
+  'teacher-content': 'Aulas e desafios',
   problem: 'Espaço de prática',
 };
 export function readPage(): Page {

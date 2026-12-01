@@ -133,6 +133,43 @@ select public.list_classrooms() as student_classrooms \gset
 select public.test_assert((select value->>'code' from jsonb_array_elements(:'student_classrooms'::jsonb) value where value->>'id'=:'imported_cid')='','student never receives invite code');
 select public.list_problems() as student_problems \gset
 select public.test_assert(jsonb_array_length(:'student_problems'::jsonb)=8,'student lists only problems from joined classroom');
+select public.test_assert(not has_function_privilege('anon','public.list_lessons()','execute'),'anonymous lesson list denied');
+select public.test_assert(not has_function_privilege('anon','public.publish_lesson(uuid,text,text,text)','execute'),'anonymous lesson publish denied');
+select public.test_assert(not has_table_privilege('authenticated','private.lessons','select'),'lesson reads go through membership check');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select public.publish_lesson(:'cid','foundations','  Aula de soma  ',E'  Leia os valores.\nExiba a soma.  ') as lid \gset
+select public.test_assert(public.list_lessons()->0->>'id'=:'lid','owner can list published lesson');
+do $$ begin
+  begin
+    perform public.publish_lesson(current_setting('test.cid')::uuid,'foundations','Título',E' \n\t ');
+    raise exception 'blank lesson accepted';
+  exception when others then
+    if sqlerrm <> 'invalid_lesson' then raise; end if;
+  end;
+end; $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select public.test_assert(public.list_lessons()='[]'::jsonb,'unrelated teacher cannot read lessons');
+do $$ begin
+  begin
+    perform public.publish_lesson(current_setting('test.cid')::uuid,'foundations','Título','Conteúdo');
+    raise exception 'unrelated teacher published lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'owner_required' then raise; end if;
+  end;
+end; $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select public.test_assert(public.list_lessons()='[]'::jsonb,'student in another classroom cannot read lessons');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select public.test_assert(public.list_lessons()->0->>'title'='Aula de soma','member reads published lesson title');
+select public.test_assert(public.list_lessons()->0->>'content'=E'Leia os valores.\nExiba a soma.','member reads formatted lesson text');
+do $$ begin
+  begin
+    perform public.publish_lesson(current_setting('test.cid')::uuid,'foundations','Título','Conteúdo');
+    raise exception 'student published lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'teacher_required' then raise; end if;
+  end;
+end; $$;
 reset role;
 -- Judge cases (202611240001): only the service role reads them, after the access check.
 select public.test_assert(not has_function_privilege('authenticated','public.judge_cases(uuid,uuid)','execute'),'students cannot read judge cases');

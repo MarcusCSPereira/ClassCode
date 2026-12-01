@@ -49,6 +49,13 @@ export interface Classroom {
   /** Generated demo data with no real students; the UI must say so. */
   fictitious?: boolean;
 }
+export interface Lesson {
+  id: string;
+  classroomId: string;
+  moduleId: string;
+  title: string;
+  content: string;
+}
 export type HintOrdinal = 1 | 2 | 3;
 export interface HintView {
   ordinal: HintOrdinal;
@@ -73,6 +80,7 @@ export interface DemoState {
   joinedAt: Record<string, number>;
   classes: Classroom[];
   customProblems: Problem[];
+  lessons: Lesson[];
   startedAt: Record<string, number>;
   drafts: Record<string, string>;
   hintViews: Record<string, HintView[]>;

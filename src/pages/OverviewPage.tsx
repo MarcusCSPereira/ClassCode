@@ -33,7 +33,6 @@ const kindLabels: Record<Recommendation['kind'], string> = {
 };
 export default function OverviewPage({
   name,
-  teacher,
   problems: all,
   solved,
   loading,
@@ -47,7 +46,6 @@ export default function OverviewPage({
   onSelectTopic,
 }: {
   name: string;
-  teacher: boolean;
   problems: ProblemSummary[];
   solved: string[];
   /** True until the student's activity arrives; progress is not meaningful before that. */
@@ -86,7 +84,7 @@ export default function OverviewPage({
           <p>Do primeiro “olá, mundo” às ideias que resolvem grandes problemas.</p>
         </div>
         <button className="button secondary" onClick={onPrimaryAction}>
-          <Plus size={16} /> {teacher ? 'Criar turma' : 'Entrar em uma turma'}
+          <Plus size={16} /> Entrar em uma turma
         </button>
       </div>
       <div className="dashboard-layout">

@@ -46,6 +46,7 @@ function migrateV1(v1: DemoStateV1, now: number): DemoState {
     joinedAt: Object.fromEntries(v1.joinedClassIds.map((id) => [id, now])),
     classes: v1.classes,
     customProblems: v1.customProblems,
+    lessons: [],
     startedAt: v1.startedAt,
     drafts: v1.drafts,
     hintViews,
@@ -61,7 +62,7 @@ export function parseDemoState(value: unknown, now: number): DemoState | null {
     isRecord(value.hintViews) &&
     isRecord(value.reports)
   )
-    return value as unknown as DemoState;
+    return { ...value, lessons: Array.isArray(value.lessons) ? value.lessons : [] } as DemoState;
   if (
     value.version === 1 &&
     Array.isArray(value.solved) &&

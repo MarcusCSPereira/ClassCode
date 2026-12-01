@@ -26,11 +26,13 @@ export default function ProblemEditor({
   const draft = !initial || initial.status === 'draft';
   const updateTest = (index: number, change: Partial<ProblemTest>) =>
     setTests((all) => all.map((t, i) => (i === index ? { ...t, ...change } : t)));
+  const [saving, setSaving] = useState(false);
   return (
     <form
       className="form-stack"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (saving) return;
         const d = new FormData(e.currentTarget);
         const get = (key: string) => String(d.get(key) ?? '').trim();
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -60,11 +62,17 @@ export default function ProblemEditor({
           setError(validation);
           return;
         }
-        const failure = await onSave(
-          problem,
-          submitter?.value === 'validate' ? 'validate' : 'close',
-        );
-        if (failure) setError(failure);
+        setError('');
+        setSaving(true);
+        try {
+          const failure = await onSave(
+            problem,
+            submitter?.value === 'validate' ? 'validate' : 'close',
+          );
+          if (failure) setError(failure);
+        } finally {
+          setSaving(false);
+        }
       }}
     >
       <p className="helper">
@@ -255,15 +263,15 @@ export default function ProblemEditor({
       <div className="form-actions">
         {draft ? (
           <>
-            <button type="submit" value="close" className="button secondary">
+            <button type="submit" disabled={saving} value="close" className="button secondary">
               Salvar rascunho
             </button>
-            <button type="submit" value="validate" className="button primary">
+            <button type="submit" disabled={saving} value="validate" className="button primary">
               Salvar e validar
             </button>
           </>
         ) : (
-          <button type="submit" value="close" className="button primary">
+          <button type="submit" disabled={saving} value="close" className="button primary">
             Salvar alterações
           </button>
         )}

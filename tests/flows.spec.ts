@@ -28,18 +28,34 @@ test('aluno salva rascunhos por linguagem e declara conclusão com reflexão', a
     page.getByRole('button', { name: 'Conclusão declarada · ver registro' }),
   ).toBeVisible();
 });
-test('professor cria turma e questão no padrão e aluno entra pelo código', async ({ page }) => {
+test('professor publica aula e desafio para a turma e aluno acessa após matrícula', async ({
+  page,
+}) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Alterar perfil da demonstração' }).click();
   await page.getByLabel('Como podemos chamar você?').fill('Prof. Ana');
   await page.getByRole('combobox', { name: 'Perspectiva', exact: true }).selectOption('teacher');
   await page.getByRole('button', { name: 'Acessar demonstração' }).click();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Painel do professor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Minha trilha', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Criar uma turma', exact: false }).click();
   await page.getByLabel('Nome da turma').fill('Algoritmos · Turma B');
   await page.getByRole('button', { name: 'Criar turma', exact: true }).last().click();
   const card = page.locator('.classroom-card').filter({ hasText: 'Algoritmos · Turma B' });
   const inviteCode = await card.locator('.class-code strong').innerText();
   await nav(page, 'Painel do professor');
+  await page.getByRole('button', { name: 'Nova aula', exact: true }).click();
+  await page.getByLabel('Título da aula').fill('Somando dois números');
+  await page
+    .getByRole('combobox', { name: 'Turma', exact: true })
+    .selectOption({ label: 'Algoritmos · Turma B' });
+  await page.getByLabel('Conteúdo da aula').fill('Leia dois valores.\n\nExiba a soma dos valores.');
+  await page.getByRole('button', { name: 'Publicar aula', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Aulas e desafios' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Somando dois números/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Somando dois números/ })).toBeVisible();
   await page.getByRole('button', { name: 'Criar desafio', exact: true }).click();
   await page.getByLabel('Título', { exact: true }).fill('Soma da turma B');
   await page
@@ -69,11 +85,23 @@ test('professor cria turma e questão no padrão e aluno entra pelo código', as
   await nav(page, /^Desafios/);
   await expect(page.getByRole('button', { name: /Soma da turma B/ })).toHaveCount(0);
   await nav(page, 'Minhas turmas');
+  await expect(page.getByRole('button', { name: /Somando dois números/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Entrar em uma turma', exact: true }).click();
   await page.getByLabel('Código da turma', { exact: true }).fill(inviteCode.toLowerCase());
   await page.getByRole('button', { name: 'Entrar na turma', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Algoritmos · Turma B' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Soma da turma B', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Somando dois números', exact: true }).click();
+  const lesson = page.getByRole('dialog', { name: 'Somando dois números' });
+  await expect(lesson).toContainText('Exiba a soma dos valores.');
+  await expect(lesson.getByRole('button', { name: 'Publicar aula' })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await lesson.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.goto('/#teacher-content');
+  await expect(page.getByRole('heading', { name: 'Área do professor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nova aula', exact: true })).toHaveCount(0);
 });
 test('laboratório mostra os passos e páginas cabem na tela', async ({ page }) => {
   await page.goto('/');
@@ -381,6 +409,7 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
     await nav(page, /^Desafios/);
     await expect(page.getByRole('button', { name: new RegExp(title) })).toHaveCount(count);
     await perspective('teacher');
+    await nav(page, 'Aulas e desafios');
   };
   const judged: Record<string, unknown>[] = [];
   await page.route('**/api/judge/submit', async (route) => {
@@ -397,7 +426,8 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
   });
   await page.goto('/');
   await perspective('teacher');
-  await page.getByRole('button', { name: 'Nova questão' }).click();
+  await nav(page, 'Aulas e desafios');
+  await page.getByRole('button', { name: 'Criar desafio', exact: true }).click();
   await page.getByLabel('Título', { exact: true }).fill('Dobro de n');
   for (const label of ['Objetivo de aprendizagem', 'Enunciado', 'Entrada', 'Saída', 'Restrições'])
     await page.getByLabel(label, { exact: true }).fill('Conteúdo de teste');

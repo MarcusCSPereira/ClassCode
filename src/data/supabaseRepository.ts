@@ -13,7 +13,7 @@ import {
   type ReviewStatus,
   type UserProfile,
 } from './repository';
-import type { Classroom, Problem, ProblemStatus, ProblemTest } from '../lib/types';
+import type { Classroom, Lesson, Problem, ProblemStatus, ProblemTest } from '../lib/types';
 
 type RpcName =
   | 'my_profile'
@@ -28,6 +28,8 @@ type RpcName =
   | 'set_problem_status'
   | 'review_progress'
   | 'rotate_invite'
+  | 'list_lessons'
+  | 'publish_lesson'
   | 'start_attempt'
   | 'get_hint'
   | 'report_progress'
@@ -54,6 +56,7 @@ const KNOWN_CODES: RepositoryErrorCode[] = [
   'attempt_required',
   'hint_locked',
   'invalid_problem',
+  'invalid_lesson',
   'invalid_evidence',
   'report_required',
   'invalid_review',
@@ -95,6 +98,17 @@ function parseClassroom(value: unknown, index: number): Classroom {
     code: parseString(value.code, `classrooms[${index}].code`),
     teacher: parseString(value.teacher, `classrooms[${index}].teacher`),
     term: parseString(value.term, `classrooms[${index}].term`),
+  };
+}
+function parseLesson(value: unknown, index: number): Lesson {
+  const field = `lessons[${index}]`;
+  if (!isRecord(value)) throw new Error(`Resposta inválida do backend em ${field}.`);
+  return {
+    id: parseString(value.id, `${field}.id`),
+    classroomId: parseString(value.classroomId, `${field}.classroomId`),
+    moduleId: parseString(value.moduleId, `${field}.moduleId`),
+    title: parseString(value.title, `${field}.title`),
+    content: parseString(value.content, `${field}.content`),
   };
 }
 function parseProblem(value: unknown, index: number): ProblemSummary {
@@ -313,6 +327,22 @@ export function createSupabaseRepository(client: SupabaseRpcClient): ClassCodeRe
         new_status: status,
       });
       if (error) throw toRepositoryError(error);
+    },
+    async listLessons() {
+      const { data, error } = await client.rpc('list_lessons');
+      if (error) throw toRepositoryError(error);
+      if (!Array.isArray(data)) throw new Error('Resposta inválida do backend em list_lessons.');
+      return data.map(parseLesson);
+    },
+    async publishLesson(lesson) {
+      const { data, error } = await client.rpc('publish_lesson', {
+        cid: lesson.classroomId,
+        topic_id: lesson.moduleId,
+        lesson_title: lesson.title.trim(),
+        lesson_content: lesson.content.trim(),
+      });
+      if (error) throw toRepositoryError(error);
+      return parseString(data, 'publish_lesson');
     },
     async startAttempt(problemId: string) {
       const { data, error } = await client.rpc('start_attempt', { pid: problemId });

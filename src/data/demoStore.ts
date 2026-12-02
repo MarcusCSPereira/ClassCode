@@ -62,7 +62,11 @@ export function parseDemoState(value: unknown, now: number): DemoState | null {
     isRecord(value.hintViews) &&
     isRecord(value.reports)
   )
-    return { ...value, lessons: Array.isArray(value.lessons) ? value.lessons : [] } as DemoState;
+    return {
+      ...value,
+      lessons: Array.isArray(value.lessons) ? value.lessons : [],
+      problemLists: Array.isArray(value.problemLists) ? value.problemLists : [],
+    } as DemoState;
   if (
     value.version === 1 &&
     Array.isArray(value.solved) &&

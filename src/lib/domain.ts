@@ -99,6 +99,13 @@ export function visibleLessons(state: DemoState) {
     (lesson) => state.role === 'teacher' || state.joinedClassIds.includes(lesson.classroomId),
   );
 }
+export function visibleProblemLists(state: DemoState) {
+  return (state.problemLists ?? []).filter(
+    (list) =>
+      state.role === 'teacher' ||
+      (list.published && state.joinedClassIds.includes(list.classroomId)),
+  );
+}
 export const FICTITIOUS_CLASS_ID = 'demo-ficticia';
 /** Catalog problems have no class: they are the base trail of the seeded demo classes. */
 export function belongsToClassroom(p: { authorClassId?: string }, classroomId: string) {

@@ -56,6 +56,15 @@ export interface Lesson {
   title: string;
   content: string;
 }
+export interface ProblemList {
+  id: string;
+  classroomId: string;
+  title: string;
+  description: string;
+  dueAt?: string;
+  published: boolean;
+  problemIds: string[];
+}
 export type HintOrdinal = 1 | 2 | 3;
 export interface HintView {
   ordinal: HintOrdinal;
@@ -81,6 +90,7 @@ export interface DemoState {
   classes: Classroom[];
   customProblems: Problem[];
   lessons: Lesson[];
+  problemLists?: ProblemList[];
   startedAt: Record<string, number>;
   drafts: Record<string, string>;
   hintViews: Record<string, HintView[]>;

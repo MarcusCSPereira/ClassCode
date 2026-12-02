@@ -5,9 +5,10 @@ import {
   remainingHintSeconds,
   validateProblem,
   visibleLessons,
+  visibleProblemLists,
   visibleProblems,
 } from '../lib/domain';
-import type { DemoState, Problem } from '../lib/types';
+import type { DemoState, Problem, ProblemList } from '../lib/types';
 import type { DemoStore } from './demoStore';
 import { FICTITIOUS_CLASS, fictitiousActivity } from './fictitiousClass';
 import {
@@ -229,6 +230,44 @@ export function createDemoRepository(
       const lesson = { ...input, id: crypto.randomUUID(), title, content };
       store.update((s) => ({ ...s, lessons: [lesson, ...s.lessons] }));
       return lesson.id;
+    },
+    async listProblemLists(classroomId) {
+      const lists = visibleProblemLists(state());
+      return classroomId ? lists.filter((l) => l.classroomId === classroomId) : lists;
+    },
+    async saveProblemList(input) {
+      requireTeacher();
+      if (!state().classes.some((c) => c.id === input.classroomId))
+        throw new RepositoryError('owner_required');
+      const title = input.title.trim();
+      const description = input.description.trim();
+      if (!title || title.length > 120 || description.length > 2000)
+        throw new RepositoryError('invalid_problem_list');
+      const existing = input.id
+        ? (state().problemLists ?? []).find((l) => l.id === input.id)
+        : undefined;
+      if (existing && existing.classroomId !== input.classroomId)
+        throw new RepositoryError('invalid_problem_list');
+      const uniqueIds = [...new Set(input.problemIds)];
+      const list: ProblemList = {
+        id: existing?.id ?? crypto.randomUUID(),
+        classroomId: input.classroomId,
+        title,
+        description,
+        ...(input.dueAt && { dueAt: input.dueAt }),
+        published: input.published,
+        problemIds: uniqueIds,
+      };
+      store.update((s) => {
+        const current = s.problemLists ?? [];
+        return {
+          ...s,
+          problemLists: existing
+            ? current.map((l) => (l.id === list.id ? list : l))
+            : [...current, list],
+        };
+      });
+      return list.id;
     },
     async startAttempt(problemId) {
       accessibleProblem(problemId);

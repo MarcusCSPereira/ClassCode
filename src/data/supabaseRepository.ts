@@ -7,13 +7,21 @@ import {
   type EditableProblem,
   type NewProblem,
   type ProblemInput,
+  type ProblemListInput,
   type ProblemSummary,
   type ProgressReview,
   type RepositoryErrorCode,
   type ReviewStatus,
   type UserProfile,
 } from './repository';
-import type { Classroom, Lesson, Problem, ProblemStatus, ProblemTest } from '../lib/types';
+import type {
+  Classroom,
+  Lesson,
+  Problem,
+  ProblemList,
+  ProblemStatus,
+  ProblemTest,
+} from '../lib/types';
 
 type RpcName =
   | 'my_profile'
@@ -30,6 +38,8 @@ type RpcName =
   | 'rotate_invite'
   | 'list_lessons'
   | 'publish_lesson'
+  | 'list_problem_lists'
+  | 'save_problem_list'
   | 'start_attempt'
   | 'get_hint'
   | 'report_progress'
@@ -56,6 +66,7 @@ const KNOWN_CODES: RepositoryErrorCode[] = [
   'attempt_required',
   'hint_locked',
   'invalid_problem',
+  'invalid_problem_list',
   'invalid_lesson',
   'invalid_evidence',
   'report_required',
@@ -109,6 +120,23 @@ function parseLesson(value: unknown, index: number): Lesson {
     moduleId: parseString(value.moduleId, `${field}.moduleId`),
     title: parseString(value.title, `${field}.title`),
     content: parseString(value.content, `${field}.content`),
+  };
+}
+function parseProblemList(value: unknown, index: number): ProblemList {
+  const field = `problemLists[${index}]`;
+  if (!isRecord(value) || !Array.isArray(value.problemIds) || typeof value.published !== 'boolean')
+    throw new Error(`Resposta inválida do backend em ${field}.`);
+  return {
+    id: parseString(value.id, `${field}.id`),
+    classroomId: parseString(value.classroomId, `${field}.classroomId`),
+    title: parseString(value.title, `${field}.title`),
+    description: parseString(value.description ?? '', `${field}.description`),
+    ...(value.dueAt !== undefined &&
+      value.dueAt !== null && { dueAt: parseIso(value.dueAt, `${field}.dueAt`) }),
+    published: value.published,
+    problemIds: value.problemIds.map((pid, itemIndex) =>
+      parseString(pid, `${field}.problemIds[${itemIndex}]`),
+    ),
   };
 }
 function parseProblem(value: unknown, index: number): ProblemSummary {
@@ -343,6 +371,21 @@ export function createSupabaseRepository(client: SupabaseRpcClient): ClassCodeRe
       });
       if (error) throw toRepositoryError(error);
       return parseString(data, 'publish_lesson');
+    },
+    async listProblemLists(classroomId?: string) {
+      const { data, error } = await client.rpc(
+        'list_problem_lists',
+        classroomId ? { cid: classroomId } : undefined,
+      );
+      if (error) throw toRepositoryError(error);
+      if (!Array.isArray(data))
+        throw new Error('Resposta inválida do backend em list_problem_lists.');
+      return data.map(parseProblemList);
+    },
+    async saveProblemList(list: ProblemListInput) {
+      const { data, error } = await client.rpc('save_problem_list', { payload: list });
+      if (error) throw toRepositoryError(error);
+      return parseString(data, 'save_problem_list');
     },
     async startAttempt(problemId: string) {
       const { data, error } = await client.rpc('start_attempt', { pid: problemId });

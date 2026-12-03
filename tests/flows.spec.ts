@@ -492,6 +492,32 @@ async function switchPerspective(page: Page, role: 'student' | 'teacher') {
   await page.getByRole('combobox', { name: 'Perspectiva', exact: true }).selectOption(role);
   await page.getByRole('button', { name: 'Acessar demonstração' }).click();
 }
+
+test.describe('Listas de exercícios no horário de São Paulo', () => {
+  test.use({ timezoneId: 'America/Sao_Paulo' });
+
+  test('editar a descrição preserva o prazo escolhido', async ({ page }) => {
+    await page.goto('/');
+    await switchPerspective(page, 'teacher');
+    await nav(page, 'Aulas e desafios');
+    await page.getByRole('button', { name: 'Nova lista', exact: true }).click();
+    const create = page.getByRole('dialog', { name: 'Nova lista de exercícios' });
+    await create.getByLabel('Título da lista').fill('Exercícios de revisão');
+    await create.getByLabel('Prazo (opcional)', { exact: true }).fill('2030-01-15');
+    await create.getByRole('button', { name: 'Criar lista', exact: true }).click();
+
+    const list = page.getByRole('button', { name: /Exercícios de revisão/ });
+    await expect(list).toContainText('prazo 15/01');
+    await list.click();
+    const edit = page.getByRole('dialog', { name: 'Editar lista de exercícios' });
+    await expect(edit.getByLabel('Prazo (opcional)', { exact: true })).toHaveValue('2030-01-15');
+    await edit.getByLabel('Descrição (opcional)', { exact: true }).fill('Revise os exemplos.');
+    await edit.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(list).toContainText('prazo 15/01');
+  });
+});
+
 async function saveReport(page: Page, evidence: string) {
   await page.getByLabel('Link da submissão ou reflexão sobre a solução').fill(evidence);
   await page.getByRole('checkbox').check();

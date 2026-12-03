@@ -193,7 +193,7 @@ export default function ProblemPage({
               {problem.hints.map((hint, i) => {
                 const ordinal = (i + 1) as HintOrdinal;
                 const remaining = remainingHintSeconds(hint, startedAt, now);
-                const revealed = viewedHints.includes(ordinal);
+                const revealed = hintTexts[ordinal] !== undefined || viewedHints.includes(ordinal);
                 return (
                   <div className="hint-card" key={i}>
                     <div>

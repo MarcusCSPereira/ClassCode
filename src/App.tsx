@@ -47,6 +47,7 @@ import type { Classroom, Language, Lesson, Module, ProblemList, Role } from './l
 import { useTheme } from './lib/useTheme';
 import Modal from './components/Modal';
 import AuthPanel from './components/AuthPanel';
+import PasswordRecoveryPanel from './components/PasswordRecoveryPanel';
 import ProblemEditor, { type AfterSave } from './components/ProblemEditor';
 import ClassesPage from './pages/ClassesPage';
 import LabPage from './pages/LabPage';
@@ -84,8 +85,12 @@ export default function App() {
   const state = useSyncExternalStore(demoStore.subscribe, demoStore.getSnapshot);
   const storageError = demoStore.storageError();
   const [session, setSession] = useState<Session | null>(null);
+  const [recoveryUserId, setRecoveryUserId] = useState<string | undefined>(
+    () => window.history.state?.recoveryUserId,
+  );
   const remoteUser = useRef<string | undefined>(undefined);
   const remoteRequest = useRef(0);
+  const remoteRefreshing = useRef(false);
   const [authLoading, setAuthLoading] = useState(dataMode === 'remote');
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [remoteClasses, setRemoteClasses] = useState<
@@ -116,12 +121,14 @@ export default function App() {
   const [rotating, setRotating] = useState<Classroom | null>(null);
   const fail = (error: unknown) => setNotice(describeError(error));
   const sessionUserId = session?.user.id;
-  const refreshRemote = useCallback(async () => {
+  const refreshRemote = useCallback(async (background = false) => {
     if (dataMode !== 'remote' || !sessionUserId || remoteUser.current !== sessionUserId) return;
+    if (background && remoteRefreshing.current) return;
     const request = ++remoteRequest.current;
     const isCurrent = () =>
       remoteRequest.current === request && remoteUser.current === sessionUserId;
-    setRemoteLoading(true);
+    remoteRefreshing.current = true;
+    if (!background) setRemoteLoading(true);
     try {
       const [nextProfile, nextClasses, nextProblems, nextActivity, lessonResult, listResult] =
         await Promise.all([
@@ -144,15 +151,22 @@ export default function App() {
       setRemoteProblems(nextProblems);
       setActivity(nextActivity);
       if ('lessons' in lessonResult) setRemoteLessons(lessonResult.lessons);
-      else fail(lessonResult.error);
+      else if (!background) fail(lessonResult.error);
       if ('lists' in listResult) setRemoteProblemLists(listResult.lists);
-      else fail(listResult.error);
+      else if (!background) fail(listResult.error);
     } catch (error) {
-      if (isCurrent()) fail(error);
+      if (isCurrent() && !background) fail(error);
     } finally {
-      if (isCurrent()) setRemoteLoading(false);
+      if (isCurrent()) {
+        remoteRefreshing.current = false;
+        setRemoteLoading(false);
+      }
     }
   }, [sessionUserId]);
+  const setPasswordRecovery = useCallback((userId: string | undefined) => {
+    window.history.replaceState({ ...window.history.state, recoveryUserId: userId }, '');
+    setRecoveryUserId(userId);
+  }, []);
   useEffect(() => {
     if (!supabase) return;
     let active = true;
@@ -162,6 +176,7 @@ export default function App() {
       if (remoteUser.current !== nextUser) {
         remoteUser.current = nextUser;
         remoteRequest.current += 1;
+        remoteRefreshing.current = false;
         setRemoteLoading(Boolean(nextUser));
         setProfile(null);
         setRemoteClasses([]);
@@ -182,19 +197,40 @@ export default function App() {
       setSession(nextSession);
       setAuthLoading(false);
     }
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' && nextSession) {
+        setPasswordRecovery(nextSession.user.id);
+      } else if (event === 'SIGNED_OUT') {
+        setPasswordRecovery(undefined);
+      }
       acceptSession(nextSession);
     });
     return () => {
       active = false;
       data.subscription.unsubscribe();
     };
-  }, []);
-  useEffect(() => {
-    void refreshRemote();
-  }, [refreshRemote]);
+  }, [setPasswordRecovery]);
   const teacher = dataMode === 'remote' ? profile?.role === 'teacher' : state.role === 'teacher';
   const page = requestedPage === 'overview' && teacher ? 'teacher' : requestedPage;
+  useEffect(() => {
+    void refreshRemote();
+  }, [requestedPage, requestedProblemId, refreshRemote]);
+  useEffect(() => {
+    if (dataMode !== 'remote' || !sessionUserId) return;
+    const refreshVisiblePage = () => {
+      if (document.visibilityState === 'visible') void refreshRemote(true);
+    };
+    const livePage = page === 'classes' || page === 'problem' || page === 'teacher';
+    const timer = livePage ? window.setInterval(refreshVisiblePage, 15_000) : undefined;
+    window.addEventListener('focus', refreshVisiblePage);
+    document.addEventListener('visibilitychange', refreshVisiblePage);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshVisiblePage);
+      document.removeEventListener('visibilitychange', refreshVisiblePage);
+    };
+  }, [page, refreshRemote, sessionUserId]);
   const name = dataMode === 'remote' ? (profile?.displayName ?? 'Estudante') : state.name;
   const allProblems = useMemo(
     () => (dataMode === 'remote' ? remoteProblems : visibleProblems(problems, state)),
@@ -372,7 +408,9 @@ export default function App() {
     if (recommended) openProblem(recommended);
     else navigate('roadmap');
   }
-  const draftKey = `${activeProblemId}:${language}`;
+  const draftKey = sessionUserId
+    ? `remote:${sessionUserId}:${activeProblemId}:${language}`
+    : `${activeProblemId}:${language}`;
   const homePage = teacher ? 'teacher' : 'overview';
   const teacherArea = page === 'teacher' || page === 'teacher-content';
 
@@ -401,6 +439,17 @@ export default function App() {
           <p className="helper">Revise o arquivo de ambiente e reinicie o servidor.</p>
         </section>
       </main>
+    );
+
+  if (supabase && recoveryUserId && recoveryUserId === sessionUserId)
+    return (
+      <PasswordRecoveryPanel
+        client={supabase}
+        onComplete={() => {
+          setPasswordRecovery(undefined);
+          announce('Senha atualizada.');
+        }}
+      />
     );
 
   if (dataMode === 'remote' && supabase && (authLoading || (session && remoteLoading && !profile)))
@@ -669,7 +718,7 @@ export default function App() {
           )}
           {page === 'problem' && activeProblem && (
             <ProblemPage
-              key={activeProblem.id}
+              key={`${sessionUserId ?? 'demo'}:${activeProblem.id}`}
               problem={activeProblem}
               judge={judge}
               review={activityByProblem[activeProblem.id]?.review}
@@ -697,15 +746,23 @@ export default function App() {
               onTabChange={setProblemTab}
               onLanguageChange={setLanguage}
               onDraftChange={(value) =>
-                // Drafts stay local in every mode; remote drafts are outside the MVP.
                 demoStore.update((s) => ({ ...s, drafts: { ...s.drafts, [draftKey]: value } }))
               }
-              onRevealHint={(ordinal) =>
-                repository.revealHint(activeProblem.id, ordinal).catch((error: unknown) => {
+              onRevealHint={async (ordinal) => {
+                try {
+                  const text = await repository.revealHint(activeProblem.id, ordinal);
+                  if (
+                    dataMode === 'remote' &&
+                    !activityByProblem[activeProblem.id]?.hintViews.some((v) => v.ordinal === ordinal)
+                  ) {
+                    void refreshRemote();
+                  }
+                  return text;
+                } catch (error) {
                   fail(error);
                   throw error;
-                })
-              }
+                }
+              }}
               onReport={() => setModal('report')}
               onBack={() => navigate('problems')}
               onOpenLab={() => {

@@ -46,7 +46,7 @@ Abra o endereço mostrado pelo Vite, normalmente `http://127.0.0.1:5173`. A demo
 ### Rodar com Supabase
 
 1. Aplique, em ordem, `supabase/migrations/*.sql` e depois `supabase/seed.sql` em um projeto Supabase de desenvolvimento novo.
-2. Copie `.env.example` para `.env.local`, defina `VITE_DATA_MODE=remote`, a URL e a chave publicável do projeto.
+2. Copie `.env.example` para `.env.local`, defina `VITE_DATA_MODE=remote`, a URL base da API e a chave publicável do projeto. Nas configurações do Supabase Auth, permita o endereço em que o ClassCode abre para que o e-mail de recuperação volte ao formulário de nova senha.
 3. Crie contas pela tela de cadastro. Contas nascem como estudante; promova professores somente pelo procedimento de operador descrito em [ARQUITETURA.md](docs/ARQUITETURA.md#provisionamento-de-professor).
 4. Para o botão **Executar código**, publique a função do judge (`supabase functions deploy judge-submit`) e configure os segredos do Judge0; passo a passo em [JUDGE-API.md](docs/JUDGE-API.md).
 

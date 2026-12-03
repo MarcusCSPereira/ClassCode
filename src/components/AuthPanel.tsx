@@ -38,7 +38,7 @@ export default function AuthPanel({ client }: { client: SupabaseClient }) {
     }
     setBusy(true);
     const { error } = await client.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin,
+      redirectTo: `${window.location.origin}${window.location.pathname}`,
     });
     setBusy(false);
     setMessage(error?.message ?? 'Enviamos as instruções de recuperação para o email informado.');

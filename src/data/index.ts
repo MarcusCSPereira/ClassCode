@@ -8,12 +8,23 @@ export const demoStore = createDemoStore(browserStorage());
 const requestedMode = import.meta.env.VITE_DATA_MODE?.trim() || 'demo';
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+function isSupabaseBaseUrl(value: string) {
+  if (!URL.canParse(value)) return false;
+  const endpoint = new URL(value);
+  return (
+    (endpoint.protocol === 'http:' || endpoint.protocol === 'https:') &&
+    !/\/(auth|rest|storage|functions|realtime)\/v1(?:\/|$)/.test(endpoint.pathname)
+  );
+}
+
 export const dataMode = requestedMode === 'remote' ? 'remote' : 'demo';
 export const dataConfigurationError = !['demo', 'remote'].includes(requestedMode)
   ? 'VITE_DATA_MODE deve ser demo ou remote.'
   : dataMode === 'remote' && (!url || !publishableKey)
     ? 'O modo remoto exige VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY.'
-    : null;
+    : dataMode === 'remote' && url && !isSupabaseBaseUrl(url)
+      ? 'Use a URL base da API do projeto em VITE_SUPABASE_URL, por exemplo http://127.0.0.1:54321.'
+      : null;
 export const supabase =
   dataMode === 'remote' && !dataConfigurationError
     ? createClient(url!, publishableKey!, {

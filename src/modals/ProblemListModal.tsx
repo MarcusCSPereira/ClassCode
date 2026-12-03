@@ -8,7 +8,10 @@ function toDateInputValue(iso?: string) {
   if (!iso) return '';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export default function ProblemListModal({
@@ -31,6 +34,7 @@ export default function ProblemListModal({
   const [saving, setSaving] = useState(false);
 
   const classProblems = problems.filter((p) => belongsToClassroom(p, classroomId));
+  const initialDueDate = toDateInputValue(initial?.dueAt);
 
   function toggleProblem(problemId: string) {
     setSelectedIds((prev) =>
@@ -54,12 +58,17 @@ export default function ProblemListModal({
             return;
           }
           const validIds = selectedIds.filter((id) => classProblems.some((p) => p.id === id));
+          const dueAt =
+            dueRaw &&
+            (dueRaw === initialDueDate
+              ? initial?.dueAt
+              : new Date(`${dueRaw}T23:59:59`).toISOString());
           const payload: ProblemListInput = {
             ...(initial && { id: initial.id }),
             classroomId,
             title,
             description,
-            ...(dueRaw && { dueAt: new Date(`${dueRaw}T23:59:59`).toISOString() }),
+            ...(dueAt && { dueAt }),
             published,
             problemIds: validIds,
           };
@@ -107,7 +116,7 @@ export default function ProblemListModal({
           </label>
           <label>
             Prazo (opcional)
-            <input type="date" name="dueAt" defaultValue={toDateInputValue(initial?.dueAt)} />
+            <input type="date" name="dueAt" defaultValue={initialDueDate} />
           </label>
         </div>
         <label>

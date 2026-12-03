@@ -7,7 +7,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react';
-import { belongsToClassroom } from '../lib/domain';
+import { belongsToClassroom, shortDay } from '../lib/domain';
 import type { Classroom, Lesson, ProblemList } from '../lib/types';
 import type { ProblemSummary } from '../data/repository';
 
@@ -111,7 +111,10 @@ export default function ClassesPage({
                 <strong>Aulas da turma</strong>
                 {classroomLessons.map((lesson) => (
                   <button key={lesson.id} onClick={() => onOpenLesson(lesson)}>
-                    <span>{lesson.title}</span>
+                    <span>
+                      {lesson.title}
+                      {lesson.scheduledFor && <small> · {shortDay(lesson.scheduledFor)}</small>}
+                    </span>
                     <ChevronRight size={16} />
                   </button>
                 ))}
@@ -152,9 +155,7 @@ export default function ClassesPage({
                     </div>
                   );
                 })}
-                {!classroomLists.length && (
-                  <p className="helper">Nenhuma lista publicada.</p>
-                )}
+                {!classroomLists.length && <p className="helper">Nenhuma lista publicada.</p>}
               </div>
               <div className="class-challenges">
                 <strong>Desafios da turma</strong>

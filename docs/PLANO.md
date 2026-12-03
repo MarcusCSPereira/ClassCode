@@ -80,6 +80,15 @@ Itens adicionados na Entrega 4. Diagnóstico, fluxo e critérios em [ENTREGA-4.m
 | CC-24 | P0         | Ciclo da questão: rascunho, casos ocultos, validação com solução de referência, publicar, editar e arquivar. **Concluído em 24/11**                               | CC-22        |
 | CC-25 | P0         | Revisão do aluno com comentário, troca do código de convite e script de promoção de professor. **Concluído em 24/11**                                             | CC-19        |
 
+Itens adicionados na Entrega 5. Situação, decisões e critérios em [ENTREGA-5.md](ENTREGA-5.md#3-fatias).
+
+| ID    | Prioridade | Entrega e critério de aceite                                                                                             | Dependências |
+| ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| CC-26 | P0         | Cronômetro do desafio para na conclusão e não cresce sem fim. **Concluído em 03/12**                                     | CC-06        |
+| CC-27 | P0         | Aula completa (objetivos, conteúdo estruturado, desafios, laboratório e materiais) com página própria, edição e exclusão | CC-25        |
+| CC-28 | P0         | Respostas dos alunos por desafio em Minhas turmas, com código anexado à conclusão e revisão                              | CC-25        |
+| CC-29 | P1         | Laboratório com mais algoritmos e entrada editável; professor cria laboratórios da turma                                 | CC-27        |
+
 P0 é o MVP; P1 melhora a experiência quando o fluxo estiver estável; P2 não bloqueia a apresentação. Cada integrante assume uma entrega ou grupo coerente conforme disponibilidade, sem pressupor uma equipe específica.
 
 ## Frentes e coordenação

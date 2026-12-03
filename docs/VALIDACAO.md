@@ -161,3 +161,14 @@ Revisão das conclusões pelo professor, retorno ao aluno e troca do código de 
   - o comentário da revisão quebrava a linha antes dos dois-pontos;
   - "0 revisada(s)" virou "0 revisadas".
 - Não verificado: Supabase real (migration `202611240003`, script de promoção) e Judge0 real.
+
+## Entrega 5 · fatia 1 / CC-26 (03/12/2026)
+
+Cronômetro do desafio.
+
+- `npm run check`: TypeScript, 104 testes de unidade, build e checagem do bundle. Os testes novos cobrem o formato do relógio e da duração, a parada na conclusão (igual mesmo 30 dias depois) e a troca para dias depois de 24 horas.
+- `npm run test:e2e`: 34 de 34. O cenário novo controla o relógio do navegador:
+  - o tempo corre;
+  - depois de 3 dias aberto, mostra "Aberto há 3 dias";
+  - na conclusão, vira "Concluído em 3 dias";
+  - o valor continua igual 5 horas depois e depois de recarregar.

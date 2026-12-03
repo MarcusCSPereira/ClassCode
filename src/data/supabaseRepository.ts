@@ -38,6 +38,8 @@ type RpcName =
   | 'rotate_invite'
   | 'list_lessons'
   | 'publish_lesson'
+  | 'save_lesson'
+  | 'delete_lesson'
   | 'list_problem_lists'
   | 'save_problem_list'
   | 'start_attempt'
@@ -111,15 +113,37 @@ function parseClassroom(value: unknown, index: number): Classroom {
     term: parseString(value.term, `classrooms[${index}].term`),
   };
 }
+const stringArray = (value: unknown, field: string): string[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`Resposta inválida do backend em ${field}.`);
+  return value.map((item, i) => parseString(item, `${field}[${i}]`));
+};
 function parseLesson(value: unknown, index: number): Lesson {
   const field = `lessons[${index}]`;
   if (!isRecord(value)) throw new Error(`Resposta inválida do backend em ${field}.`);
+  if (value.materials !== undefined && !Array.isArray(value.materials))
+    throw new Error(`Resposta inválida do backend em ${field}.materials.`);
+  const materials = ((value.materials as unknown[] | undefined) ?? []).map((m, i) => {
+    if (!isRecord(m)) throw new Error(`Resposta inválida do backend em ${field}.materials[${i}].`);
+    return {
+      label: parseString(m.label, `${field}.materials[${i}].label`),
+      url: parseString(m.url, `${field}.materials[${i}].url`),
+    };
+  });
+  const optional = (key: 'scheduledFor' | 'codeExample' | 'labId') =>
+    value[key] === undefined ? {} : { [key]: parseString(value[key], `${field}.${key}`) };
   return {
     id: parseString(value.id, `${field}.id`),
     classroomId: parseString(value.classroomId, `${field}.classroomId`),
     moduleId: parseString(value.moduleId, `${field}.moduleId`),
     title: parseString(value.title, `${field}.title`),
     content: parseString(value.content, `${field}.content`),
+    ...optional('scheduledFor'),
+    ...optional('codeExample'),
+    ...optional('labId'),
+    objectives: stringArray(value.objectives, `${field}.objectives`),
+    problemIds: stringArray(value.problemIds, `${field}.problemIds`),
+    materials,
   };
 }
 function parseProblemList(value: unknown, index: number): ProblemList {
@@ -371,6 +395,15 @@ export function createSupabaseRepository(client: SupabaseRpcClient): ClassCodeRe
       });
       if (error) throw toRepositoryError(error);
       return parseString(data, 'publish_lesson');
+    },
+    async saveLesson(lesson) {
+      const { data, error } = await client.rpc('save_lesson', { payload: lesson });
+      if (error) throw toRepositoryError(error);
+      return parseString(data, 'save_lesson');
+    },
+    async deleteLesson(lessonId) {
+      const { error } = await client.rpc('delete_lesson', { lid: lessonId });
+      if (error) throw toRepositoryError(error);
     },
     async listProblemLists(classroomId?: string) {
       const { data, error } = await client.rpc(

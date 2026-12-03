@@ -38,6 +38,8 @@ export type EditableProblem = NewProblem & {
   attempts: number;
 };
 export type NewLesson = Omit<Lesson, 'id'>;
+/** What the lesson editor saves: a new lesson (no id) or changes to an owned one. */
+export type LessonInput = NewLesson & { id?: string };
 export type ProblemListInput = Omit<ProblemList, 'id'> & { id?: string };
 /** One student × problem attempt. Timestamps are ISO strings from the data source clock. */
 export interface ActivityRow {
@@ -97,7 +99,7 @@ const messages: Record<RepositoryErrorCode, string> = {
   invalid_problem_list:
     'Informe uma turma, um título de até 120 caracteres e uma descrição de até 2000 caracteres.',
   invalid_lesson:
-    'Informe um tópico, um título de até 100 caracteres e um conteúdo de até 10.000 caracteres.',
+    'Revise a aula: título de até 100 caracteres, conteúdo de até 10.000, até 6 objetivos, até 10 desafios da própria turma e até 6 materiais com link http(s).',
   invalid_evidence: 'Descreva sua solução em até 2000 caracteres.',
 };
 export class RepositoryError extends Error {
@@ -129,7 +131,12 @@ export interface ClassCodeRepository {
   getProblemForEdit(problemId: string): Promise<EditableProblem>;
   setProblemStatus(problemId: string, status: ProblemStatus): Promise<void>;
   listLessons(): Promise<Lesson[]>;
+  /** Kept for compatibility; the editor uses saveLesson. */
   publishLesson(lesson: NewLesson): Promise<string>;
+  /** Creates a lesson or edits an owned one; its classroom never changes. */
+  saveLesson(lesson: LessonInput): Promise<string>;
+  /** Owner only. */
+  deleteLesson(lessonId: string): Promise<void>;
   listProblemLists(classroomId?: string): Promise<ProblemList[]>;
   saveProblemList(list: ProblemListInput): Promise<string>;
   /** Idempotent; resolves to the original start time. */

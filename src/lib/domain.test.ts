@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attemptClock,
+  lessonHighlights,
+  normalizeLesson,
+  validateLesson,
   belongsToClassroom,
+  clockText,
+  durationText,
   initialState,
   isPublished,
   MAX_HIDDEN_TESTS,
@@ -133,5 +139,83 @@ describe('visualização algorítmica', () => {
     expect(input).toEqual([5, 1, 3, 1]);
     expect(frames[0].values).toEqual(input);
     expect(bubbleFrames([]).at(-1)?.values).toEqual([]);
+  });
+});
+
+describe('cronômetro do desafio', () => {
+  const start = Date.parse('2026-12-03T10:00:00Z');
+  const at = (seconds: number) => start + seconds * 1000;
+  it('formata o relógio e a duração', () => {
+    expect(clockText(0)).toBe('00:00');
+    expect(clockText(754)).toBe('12:34');
+    expect(clockText(3 * 3600 + 5 * 60 + 9)).toBe('3:05:09');
+    expect(durationText(30)).toBe('menos de 1 min');
+    expect(durationText(25 * 60)).toBe('25 min');
+    expect(durationText(2 * 3600)).toBe('2 h');
+    expect(durationText(2 * 3600 + 5 * 60)).toBe('2 h 5 min');
+    expect(durationText(86_400)).toBe('1 dia');
+    expect(durationText(3 * 86_400 + 7)).toBe('3 dias');
+  });
+  it('corre desde a abertura e para na conclusão', () => {
+    expect(attemptClock(undefined, undefined, at(10))).toEqual({ label: '00:00', running: false });
+    expect(attemptClock(start, undefined, at(75))).toEqual({ label: '01:15', running: true });
+    const done = attemptClock(start, at(25 * 60), at(9 * 86_400));
+    expect(done).toEqual({ label: 'Concluído em 25 min', running: false });
+    // The same completion reads the same no matter how much later the page opens.
+    expect(attemptClock(start, at(25 * 60), at(30 * 86_400))).toEqual(done);
+  });
+  it('depois de um dia aberto mostra dias em vez de crescer sem fim', () => {
+    expect(attemptClock(start, undefined, at(23 * 3600)).label).toBe('23:00:00');
+    expect(attemptClock(start, undefined, at(2 * 86_400 + 60))).toEqual({
+      label: 'Aberto há 2 dias',
+      running: true,
+    });
+  });
+});
+
+describe('aula completa', () => {
+  const base = { classroomId: 'c', moduleId: 'foundations', title: 'Aula', content: 'Texto' };
+  it('normaliza e valida os campos novos', () => {
+    const lesson = normalizeLesson({
+      ...base,
+      title: ' Aula ',
+      objectives: [' Ler ', ''],
+      materials: [
+        { label: ' ', url: ' ' },
+        { label: 'Slides', url: 'https://example.org' },
+      ],
+      codeExample: '  ',
+      scheduledFor: '',
+    });
+    expect(lesson).toMatchObject({
+      title: 'Aula',
+      objectives: ['Ler'],
+      materials: [{ label: 'Slides', url: 'https://example.org' }],
+      problemIds: [],
+    });
+    expect(lesson.codeExample).toBeUndefined();
+    expect(lesson.scheduledFor).toBeUndefined();
+    expect(validateLesson(lesson)).toBeNull();
+    expect(validateLesson({ ...lesson, scheduledFor: '2026-02-31' })).toMatch(/data/);
+    expect(validateLesson({ ...lesson, materials: [{ label: 'x', url: 'ftp://a' }] })).toMatch(
+      /https/,
+    );
+    expect(validateLesson({ ...lesson, problemIds: ['a', 'a'] })).toMatch(/desafios/);
+    expect(validateLesson({ ...lesson, labId: 'Com Espaço' })).toMatch(/laboratório/);
+  });
+  it('resume o que a aula traz', () => {
+    expect(lessonHighlights(base)).toEqual([]);
+    expect(
+      lessonHighlights({
+        ...base,
+        scheduledFor: '2026-12-10',
+        problemIds: ['a'],
+        labId: 'binary',
+        materials: [
+          { label: 'a', url: 'https://a.org' },
+          { label: 'b', url: 'https://b.org' },
+        ],
+      }),
+    ).toEqual(['aula de 10/12', '1 desafio', 'laboratório', '2 materiais']);
   });
 });

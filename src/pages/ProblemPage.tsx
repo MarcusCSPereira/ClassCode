@@ -14,20 +14,17 @@ import {
   Play,
 } from 'lucide-react';
 import { modules, starters } from '../lib/catalog';
-import { remainingHintSeconds } from '../lib/domain';
+import { attemptClock, clockText, remainingHintSeconds } from '../lib/domain';
 import { verdictLabel, type JudgeGateway, type SubmissionResult } from '../lib/judge';
 import type { HintOrdinal, Language } from '../lib/types';
 import type { Theme } from '../lib/useTheme';
 import type { ProblemSummary, ProgressReview } from '../data/repository';
 const CodeEditor = lazy(() => import('../components/CodeEditor'));
 export type ProblemTab = 'statement' | 'hints';
-const fmt = (seconds: number) =>
-  `${Math.floor(seconds / 60)
-    .toString()
-    .padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 export default function ProblemPage({
   problem,
   startedAt,
+  completedAt,
   viewedHints,
   solved,
   draft,
@@ -47,6 +44,8 @@ export default function ProblemPage({
 }: {
   problem: ProblemSummary;
   startedAt: number | undefined;
+  /** When the completion was reported; the clock stops there. */
+  completedAt?: number;
   viewedHints: HintOrdinal[];
   solved: boolean;
   draft: string | undefined;
@@ -71,10 +70,16 @@ export default function ProblemPage({
   const [submitting, setSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<SubmissionResult | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const clock = attemptClock(startedAt, solved ? completedAt : undefined, now);
+  // Tick only while something on screen still changes: the running clock or a locked hint.
+  const ticking =
+    clock.running || problem.hints.some((h) => remainingHintSeconds(h, startedAt, now) > 0);
   useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [ticking]);
   // Hint text is never part of the problem: it comes from the data source after a view,
   // and hints viewed earlier are fetched again when the page opens.
   const [hintTexts, setHintTexts] = useState<Partial<Record<HintOrdinal, string>>>({});
@@ -123,8 +128,12 @@ export default function ProblemPage({
         </div>
         <div className="problem-title-meta">
           <span className="badge blue">{problem.difficulty}</span>
-          <span>
-            <Clock3 size={16} /> {fmt(Math.floor(Math.max(0, now - (startedAt ?? now)) / 1000))}
+          <span
+            className={`attempt-clock ${clock.running ? '' : 'stopped'}`}
+            aria-label={`Tempo no desafio: ${clock.label}`}
+          >
+            {clock.running ? <Clock3 size={16} /> : <Check size={16} />}
+            <span>{clock.label}</span>
           </span>
         </div>
       </div>
@@ -192,7 +201,9 @@ export default function ProblemPage({
                       <strong>
                         {['Uma direção', 'Uma estratégia', 'Mais perto da solução'][i]}
                       </strong>
-                      <span className="mono">{remaining > 0 ? fmt(remaining) : 'Disponível'}</span>
+                      <span className="mono">
+                        {remaining > 0 ? clockText(remaining) : 'Disponível'}
+                      </span>
                     </div>
                     {revealed ? (
                       <p>{hintTexts[ordinal] ?? 'Carregando dica…'}</p>

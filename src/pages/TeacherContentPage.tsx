@@ -2,6 +2,7 @@ import { ArrowDownToLine, BookOpen, ChevronRight, ListChecks, Plus } from 'lucid
 import type { ProblemSummary } from '../data/repository';
 import type { Classroom, Lesson, ProblemList } from '../lib/types';
 import { modules } from '../lib/catalog';
+import { lessonHighlights } from '../lib/domain';
 import TeacherProblemList from '../components/TeacherProblemList';
 
 function formatDueDate(iso?: string) {
@@ -49,7 +50,10 @@ export default function TeacherContentPage({
       <div className="page-title">
         <div>
           <h1>Aulas e desafios</h1>
-          <p>Consulte as aulas publicadas e gerencie os desafios das suas turmas.</p>
+          <p>
+            Monte aulas completas, com objetivos, conteúdo, desafios, laboratório e materiais, e
+            gerencie os desafios das suas turmas.
+          </p>
         </div>
         <button className="button secondary" onClick={onExport} disabled={!classes.length}>
           <ArrowDownToLine size={17} /> Exportar conteúdo
@@ -72,8 +76,13 @@ export default function TeacherContentPage({
                 <span>
                   <strong>{lesson.title}</strong>
                   <small>
-                    {classes.find((c) => c.id === lesson.classroomId)?.name} ·{' '}
-                    {modules.find((module) => module.id === lesson.moduleId)?.title}
+                    {[
+                      classes.find((c) => c.id === lesson.classroomId)?.name,
+                      modules.find((module) => module.id === lesson.moduleId)?.title,
+                      ...lessonHighlights(lesson),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </small>
                 </span>
                 <ChevronRight size={18} />

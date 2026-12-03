@@ -360,4 +360,59 @@ describe('repositório da demonstração', () => {
     expect(studentLists[0].problemIds).toEqual(['sum', 'maximum']);
     expect(draftId).not.toBe(pubId);
   });
+
+  it('aula completa: cria, edita, recusa desafio de outra turma e exclui', async () => {
+    const lesson = {
+      classroomId: 'demo-class',
+      moduleId: 'foundations',
+      title: '  Somando  ',
+      content: '## Ideia\nSome.',
+      scheduledFor: '2026-12-10',
+      objectives: ['Ler dois inteiros', '  '],
+      codeExample: 'print(1 + 2)',
+      problemIds: ['sum', 'parity'],
+      labId: 'binary',
+      materials: [{ label: ' Slides ', url: 'https://example.org/slides' }],
+    };
+    expect(await rejection(repo.saveLesson(lesson))).toBe('teacher_required');
+    store.update((s) => ({ ...s, role: 'teacher' }));
+    const id = await repo.saveLesson(lesson);
+    expect((await repo.listLessons())[0]).toEqual({
+      ...lesson,
+      id,
+      title: 'Somando',
+      objectives: ['Ler dois inteiros'],
+      materials: [{ label: 'Slides', url: 'https://example.org/slides' }],
+    });
+    const { id: other } = await repo.createClassroom('Outra', '2026.2');
+    for (const bad of [
+      { problemIds: ['sum'], classroomId: other },
+      { materials: [{ label: 'Truque', url: 'javascript:alert(1)' }] },
+      { objectives: ['1', '2', '3', '4', '5', '6', '7'] },
+      { scheduledFor: '2026-02-31' },
+      { title: '   ' },
+    ])
+      expect(await rejection(repo.saveLesson({ ...lesson, ...bad }))).toBe('invalid_lesson');
+    expect(await rejection(repo.saveLesson({ ...lesson, id, classroomId: other }))).toBe(
+      'invalid_lesson',
+    );
+    expect(await rejection(repo.saveLesson({ ...lesson, id: 'nao-existe' }))).toBe(
+      'owner_required',
+    );
+    await repo.saveLesson({ ...lesson, id, title: 'Somando, revisada', materials: [] });
+    const [edited] = await repo.listLessons();
+    expect(edited).toMatchObject({ id, title: 'Somando, revisada', materials: [] });
+    // Lessons saved before the Entrega 5 have only the original fields.
+    expect(
+      await repo.publishLesson({
+        classroomId: 'demo-class',
+        moduleId: 'loops',
+        title: 'Antiga',
+        content: 'Texto',
+      }),
+    ).toEqual(expect.any(String));
+    await repo.deleteLesson(id);
+    expect((await repo.listLessons()).map((l) => l.title)).toEqual(['Antiga']);
+    expect(await rejection(repo.deleteLesson(id))).toBe('owner_required');
+  });
 });

@@ -3,7 +3,12 @@ import { ArrowRight, BookOpen, Lightbulb } from 'lucide-react';
 import { modules, problems } from '../lib/catalog';
 import type { ProblemSummary } from '../data/repository';
 import Visualizer from '../components/Visualizer';
-import { getVisualLab, visualLabIdFromProblem, type VisualLabId } from '../lib/visualLabs';
+import {
+  getVisualLab,
+  visualLabIdFromProblem,
+  visualLabs,
+  type VisualLabId,
+} from '../lib/visualLabs';
 
 interface ReflectionDraft {
   prediction: string;
@@ -27,13 +32,17 @@ function readDrafts(): Record<string, ReflectionDraft> {
 export default function LabPage({
   onOpenProblem,
   contextProblemId,
+  contextLabId,
 }: {
   onOpenProblem: (p: ProblemSummary) => void;
   contextProblemId?: string | null;
+  /** A lab chosen elsewhere (a lesson); wins over the one related to the problem. */
+  contextLabId?: string | null;
 }) {
-  const [selectedLabId, setSelectedLabId] = useState<VisualLabId>(() =>
-    visualLabIdFromProblem(contextProblemId),
-  );
+  const initialLab = (): VisualLabId =>
+    visualLabs.find((lab) => lab.id === contextLabId)?.id ??
+    visualLabIdFromProblem(contextProblemId);
+  const [selectedLabId, setSelectedLabId] = useState<VisualLabId>(initialLab);
   const [playback, setPlayback] = useState<{ step: number; total: number; message: string }>({
     step: 0,
     total: 1,
@@ -42,8 +51,8 @@ export default function LabPage({
   const [drafts, setDrafts] = useState<Record<string, ReflectionDraft>>(readDrafts);
 
   useEffect(() => {
-    setSelectedLabId(visualLabIdFromProblem(contextProblemId));
-  }, [contextProblemId]);
+    setSelectedLabId(initialLab());
+  }, [contextProblemId, contextLabId]);
 
   useEffect(() => {
     try {

@@ -623,6 +623,11 @@ export default function App() {
                   ? Date.parse(activityByProblem[activeProblem.id]?.startedAt ?? '') || undefined
                   : state.startedAt[activeProblem.id]
               }
+              completedAt={
+                dataMode === 'remote'
+                  ? Date.parse(activityByProblem[activeProblem.id]?.reportedAt ?? '') || undefined
+                  : state.reports[activeProblem.id]?.reportedAt
+              }
               viewedHints={
                 dataMode === 'remote'
                   ? (activityByProblem[activeProblem.id]?.hintViews ?? []).map((v) => v.ordinal)

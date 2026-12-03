@@ -39,6 +39,42 @@ Copie o bloco abaixo para o topo da seção [Entradas](#entradas) e preencha.
 
 ## Entradas
 
+### 03/12/2026 · `feat/entrega-5-aulas-laboratorios` · Franco Borba (com Claude Code) · Entrega 5, fatia 1 / CC-26
+
+**Itens do backlog:** CC-26 (concluído). Plano da entrega em [ENTREGA-5.md](ENTREGA-5.md).
+
+**Feito**
+
+- A branch parte da `main` atualizada (`657c192`), com os PRs #4, #6 (aulas) e #7 (listas e seeds).
+- **Primeiro commit:** remove `docs/migration-alteracoes-e-acessos.md:Zone.Identifier`, que quebrava o `git pull` no Windows. O nome com `:` não pode existir no NTFS.
+  - Quem estiver no Windows antes deste merge pode atualizar a `main` com `git fetch` e `git branch -f main origin/main`, sem fazer checkout dela.
+- **Cronômetro do desafio:** `attemptClock` (em `src/lib/domain.ts`) mede da primeira abertura até a conclusão.
+  - Na conclusão, o relógio para e mostra "Concluído em 25 min".
+  - Depois de 24 horas aberto, mostra "Aberto há 3 dias".
+  - A tela só atualiza a cada segundo enquanto o relógio corre ou alguma dica ainda está bloqueada.
+- Docs: ENTREGA-5 (novo), PLANO (CC-26 a CC-29) e VALIDACAO.
+
+**Estado verificado**
+
+- `npm run check`: 104 testes de unidade, build e checagem do bundle passaram.
+- `npm run test:e2e`: 34 de 34, incluindo o cenário novo do cronômetro com o relógio do navegador controlado.
+
+**Decisões tomadas**
+
+- O tempo continua contando da primeira abertura, a mesma origem das dicas. Não mede tempo ativo na tela.
+
+**Ficou de fora / limites conhecidos**
+
+- Os PRs #6 e #7 entraram sem entrada neste registro. O que eles fizeram está resumido em [ENTREGA-5.md](ENTREGA-5.md#2-situação-encontrada) e em `docs/AREA-DO-PROFESSOR.md`.
+
+**Próximo passo esperado**
+
+1. Fatia 2 (CC-27) nesta branch: aulas completas (migration nova para `private.lessons`, `saveLesson` / `deleteLesson`, editor e página da aula).
+
+**Bloqueios**
+
+- Nenhum para as fatias 2 a 4. Homologar no Supabase real continua dependendo da decisão E1.
+
 ### 24/11/2026 · `feat/entrega-4-professor` · Franco Borba (com Claude Code) · Entrega 4, fatia 4 / CC-25
 
 **Itens do backlog:** CC-25 (concluído). Com ele, as fatias 1, 3 e 4 da Entrega 4 estão prontas nesta branch; a fatia 2 (CC-23) depende do Supabase real.

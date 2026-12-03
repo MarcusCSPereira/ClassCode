@@ -32,6 +32,42 @@ export function remainingHintSeconds(
 ): number {
   return Math.max(0, hint.afterSeconds - Math.floor(Math.max(0, now - (startedAt ?? now)) / 1000));
 }
+const pad = (n: number) => n.toString().padStart(2, '0');
+/** Stopwatch text: `mm:ss` under an hour, `h:mm:ss` after it. */
+export function clockText(seconds: number) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+/** Human duration in Portuguese: "menos de 1 min", "25 min", "2 h 5 min", "3 dias". */
+export function durationText(seconds: number) {
+  if (seconds < 60) return 'menos de 1 min';
+  const days = Math.floor(seconds / 86_400);
+  if (days) return `${days} ${days === 1 ? 'dia' : 'dias'}`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+/**
+ * Clock of an attempt, measured from the first opening (the same origin the hints use).
+ * It stops at the completion and, after a day open, shows days instead of a stopwatch
+ * that would otherwise grow forever.
+ */
+export function attemptClock(
+  startedAt: number | undefined,
+  completedAt: number | undefined,
+  now: number,
+): { label: string; running: boolean } {
+  if (startedAt === undefined) return { label: clockText(0), running: false };
+  const elapsed = (end: number) => Math.floor(Math.max(0, end - startedAt) / 1000);
+  if (completedAt !== undefined)
+    return { label: `Concluído em ${durationText(elapsed(completedAt))}`, running: false };
+  const seconds = elapsed(now);
+  if (seconds >= 86_400) return { label: `Aberto há ${durationText(seconds)}`, running: true };
+  return { label: clockText(seconds), running: true };
+}
 export function normalizeClassCode(code: string) {
   return code.trim().toUpperCase();
 }

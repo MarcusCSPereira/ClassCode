@@ -596,3 +596,24 @@ test('professor gera novo código e o anterior deixa de funcionar', async ({ pag
   await page.getByRole('button', { name: 'Entrar na turma', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Turma rotativa' })).toBeVisible();
 });
+
+test('cronômetro do desafio para na conclusão e não cresce sem fim', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T10:00:00Z') });
+  await page.goto('/#problem/sum');
+  const clock = page.getByLabel(/^Tempo no desafio:/);
+  await expect(clock).toHaveText(/^00:0\d$/);
+  await page.clock.runFor(75_000);
+  await expect(clock).toHaveText(/^01:[12]\d$/);
+  // Left open for three days: the clock shows days, not a stopwatch past 4000 minutes.
+  await page.clock.fastForward(3 * 86_400_000);
+  await expect(clock).toHaveText('Aberto há 3 dias');
+  await page.getByRole('button', { name: 'Registrar conclusão', exact: true }).click();
+  await page.getByLabel('Link da submissão ou reflexão sobre a solução').fill('Somei.');
+  await page.getByRole('checkbox', { name: /Confirmei minha solução/ }).check();
+  await page.getByRole('button', { name: 'Salvar conclusão declarada' }).click();
+  await expect(clock).toHaveText('Concluído em 3 dias');
+  await page.clock.fastForward(5 * 3_600_000);
+  await expect(clock).toHaveText('Concluído em 3 dias');
+  await page.reload();
+  await expect(clock).toHaveText('Concluído em 3 dias');
+});

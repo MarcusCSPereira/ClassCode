@@ -39,6 +39,40 @@ Copie o bloco abaixo para o topo da seção [Entradas](#entradas) e preencha.
 
 ## Entradas
 
+### 03/12/2026 · `feat/entrega-5-aulas-laboratorios` · Franco Borba (com Claude Code) · Entrega 5, fatia 2 / CC-27
+
+**Itens do backlog:** CC-27 (concluído no código; falta a verificação completa, ver abaixo).
+
+**Feito** (commit `4470f05`)
+
+- Migration `202612030001_complete_lessons.sql`:
+  - `private.lessons` ganhou data, objetivos, exemplo de código, laboratório e materiais;
+  - nova tabela `private.lesson_problems` guarda os desafios da aula, todos da própria turma;
+  - RPCs `save_lesson(payload)` (criar e editar, sem trocar de turma) e `delete_lesson(lid)`, só para o dono;
+  - `list_lessons` devolve os campos novos, e o aluno recebe só os desafios publicados.
+- `saveLesson` / `deleteLesson` nos dois repositórios, com `validateLesson` / `normalizeLesson` em `domain.ts`.
+- `LessonEditorModal` substitui o `CreateLessonModal`. O conteúdo aceita uma marcação leve, lida por `lessonText.ts` sem injetar HTML: `##` para subtítulos, `-` e `1.` para listas, e blocos de código entre linhas com três crases.
+- Página da aula (`#lesson/<id>`, `LessonPage`):
+  - mostra objetivos, conteúdo, exemplo de código, os desafios com o progresso do aluno, o botão do laboratório e os materiais;
+  - o professor edita e exclui a aula, com confirmação antes de excluir.
+
+**Estado verificado**
+
+- `tsc` e 111 testes de unidade passaram.
+- `bash tests/test-db.sh` passou, com as verificações novas de aulas.
+- E2E de aulas: 4 de 4 (desktop e celular).
+- **Não rodados depois desta fatia** (a sessão atingiu o limite de uso): `npm run check` completo, a suíte E2E inteira e a revisão visual.
+
+**Próximo passo esperado**
+
+1. Rodar `npm run check` e `npm run test:e2e` completos e revisar visualmente a página da aula e o editor (claro e escuro, celular). Marcar CC-27 como concluído no PLANO.
+2. Fatia 3 (CC-28): respostas da turma em Minhas turmas, com o código anexado à conclusão. O plano está em [ENTREGA-5.md](ENTREGA-5.md).
+3. Fatia 4 (CC-29): laboratórios.
+
+**Bloqueios**
+
+- Nenhum. Homologar no Supabase real continua dependendo da decisão E1.
+
 ### 03/12/2026 · `feat/entrega-5-aulas-laboratorios` · Franco Borba (com Claude Code) · Entrega 5, fatia 1 / CC-26
 
 **Itens do backlog:** CC-26 (concluído). Plano da entrega em [ENTREGA-5.md](ENTREGA-5.md).

@@ -49,12 +49,28 @@ export interface Classroom {
   /** Generated demo data with no real students; the UI must say so. */
   fictitious?: boolean;
 }
+export interface LessonMaterial {
+  label: string;
+  /** http or https only. */
+  url: string;
+}
 export interface Lesson {
   id: string;
   classroomId: string;
   moduleId: string;
   title: string;
+  /** Plain text with light markup: `## subtítulo`, `- item`, `1. item` and ``` blocks. */
   content: string;
+  // Added in the Entrega 5 (CC-27); absent on lessons saved before it.
+  /** Day of the class, `YYYY-MM-DD`. */
+  scheduledFor?: string;
+  objectives?: string[];
+  codeExample?: string;
+  /** Challenges of the same classroom, in the order the teacher chose. */
+  problemIds?: string[];
+  /** A visual lab id (built-in or created by the teacher). */
+  labId?: string;
+  materials?: LessonMaterial[];
 }
 export interface ProblemList {
   id: string;

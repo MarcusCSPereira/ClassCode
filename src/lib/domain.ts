@@ -1,4 +1,4 @@
-import type { DemoState, Hint, Problem, ProblemStatus } from './types';
+import type { DemoState, Hint, Lesson, Problem, ProblemStatus } from './types';
 /** Key kept from the first release; the stored `version` field drives migration. */
 export const STORAGE_KEY = 'classcode.demo.v1';
 export function initialState(now = Date.now()): DemoState {
@@ -129,6 +129,94 @@ export function visibleProblems(catalog: Problem[], state: DemoState): Problem[]
         (isPublished(p) && p.authorClassId && state.joinedClassIds.includes(p.authorClassId)),
     ),
   ];
+}
+/** Limits shared by the editor, the demo and the database (202612030001). */
+export const LESSON_LIMITS = {
+  title: 100,
+  content: 10_000,
+  objectives: 6,
+  objective: 200,
+  codeExample: 5000,
+  problems: 10,
+  materials: 6,
+  materialLabel: 100,
+  materialUrl: 500,
+} as const;
+export function isSafeMaterialUrl(value: string) {
+  if (value.length > LESSON_LIMITS.materialUrl || /\s/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+function isDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  // Rejects dates such as 2026-02-31, which Date would roll over to March.
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+/** Trims the lesson and drops empty objectives and materials, as the database does. */
+export function normalizeLesson<T extends Omit<Lesson, 'id'>>(lesson: T): T {
+  const objectives = (lesson.objectives ?? []).map((o) => o.trim()).filter(Boolean);
+  const materials = (lesson.materials ?? [])
+    .map((m) => ({ label: m.label.trim(), url: m.url.trim() }))
+    .filter((m) => m.label || m.url);
+  const codeExample = lesson.codeExample?.trim();
+  const scheduledFor = lesson.scheduledFor?.trim();
+  const labId = lesson.labId?.trim();
+  return {
+    ...lesson,
+    title: lesson.title.trim(),
+    content: lesson.content.trim(),
+    objectives,
+    materials,
+    problemIds: lesson.problemIds ?? [],
+    codeExample: codeExample || undefined,
+    scheduledFor: scheduledFor || undefined,
+    labId: labId || undefined,
+  };
+}
+/** A message for the first problem found in a normalized lesson, or null. */
+export function validateLesson(lesson: Omit<Lesson, 'id'>): string | null {
+  const L = LESSON_LIMITS;
+  if (!lesson.title || lesson.title.length > L.title)
+    return `Dê um título de até ${L.title} caracteres.`;
+  if (!lesson.content || lesson.content.length > L.content)
+    return 'Escreva o conteúdo da aula (até 10.000 caracteres).';
+  const objectives = lesson.objectives ?? [];
+  if (objectives.length > L.objectives || objectives.some((o) => o.length > L.objective))
+    return `Use até ${L.objectives} objetivos de até ${L.objective} caracteres.`;
+  if ((lesson.codeExample ?? '').length > L.codeExample)
+    return 'O exemplo de código pode ter até 5000 caracteres.';
+  const ids = lesson.problemIds ?? [];
+  if (ids.length > L.problems || new Set(ids).size !== ids.length)
+    return `Escolha até ${L.problems} desafios.`;
+  const materials = lesson.materials ?? [];
+  if (materials.length > L.materials) return `Use até ${L.materials} materiais.`;
+  if (materials.some((m) => !m.label || m.label.length > L.materialLabel))
+    return 'Dê um nome a cada material.';
+  if (materials.some((m) => !isSafeMaterialUrl(m.url)))
+    return 'Cada material precisa de um link que comece com https:// ou http://.';
+  if (lesson.scheduledFor && !isDay(lesson.scheduledFor)) return 'Informe uma data válida.';
+  if (lesson.labId && !/^[a-z0-9-]{1,64}$/.test(lesson.labId))
+    return 'Escolha um laboratório da lista.';
+  return null;
+}
+/** `2026-12-10` → `10/12`. */
+export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+/** What a lesson brings, for lists: "aula de 10/12 · 2 desafios · laboratório · 1 material". */
+export function lessonHighlights(lesson: Omit<Lesson, 'id'>): string[] {
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const problems = lesson.problemIds?.length ?? 0;
+  const materials = lesson.materials?.length ?? 0;
+  return [
+    lesson.scheduledFor ? `aula de ${shortDay(lesson.scheduledFor)}` : '',
+    problems ? count(problems, 'desafio', 'desafios') : '',
+    lesson.labId ? 'laboratório' : '',
+    materials ? count(materials, 'material', 'materiais') : '',
+  ].filter(Boolean);
 }
 export function visibleLessons(state: DemoState) {
   return state.lessons.filter(

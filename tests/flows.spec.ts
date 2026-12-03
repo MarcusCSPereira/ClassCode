@@ -92,13 +92,13 @@ test('professor publica aula e desafio para a turma e aluno acessa após matríc
   await expect(page.getByRole('heading', { name: 'Algoritmos · Turma B' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Soma da turma B', exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Somando dois números', exact: true }).click();
-  const lesson = page.getByRole('dialog', { name: 'Somando dois números' });
-  await expect(lesson).toContainText('Exiba a soma dos valores.');
-  await expect(lesson.getByRole('button', { name: 'Publicar aula' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Somando dois números' })).toBeVisible();
+  await expect(page.locator('.lesson-main')).toContainText('Exiba a soma dos valores.');
+  await expect(page.getByRole('button', { name: 'Editar aula' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  await lesson.getByRole('button', { name: 'Fechar', exact: true }).click();
+  await page.getByRole('button', { name: 'Voltar às minhas turmas' }).click();
   await page.goto('/#teacher-content');
   await expect(page.getByRole('heading', { name: 'Área do professor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nova aula', exact: true })).toHaveCount(0);
@@ -616,4 +616,76 @@ test('cronômetro do desafio para na conclusão e não cresce sem fim', async ({
   await expect(clock).toHaveText('Concluído em 3 dias');
   await page.reload();
   await expect(clock).toHaveText('Concluído em 3 dias');
+});
+
+test('professor monta aula completa, aluno estuda e professor edita e exclui', async ({ page }) => {
+  await page.goto('/');
+  await switchPerspective(page, 'teacher');
+  await nav(page, 'Aulas e desafios');
+  await page.getByRole('button', { name: 'Nova aula', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Nova aula' });
+  await editor.getByLabel('Título da aula').fill('Somando com confiança');
+  await editor.getByLabel('Data da aula').fill('2026-12-10');
+  await editor
+    .getByLabel('Objetivos da aula (um por linha)')
+    .fill('Ler dois inteiros\nExplicar o caso 0 0');
+  await editor
+    .getByLabel('Conteúdo da aula')
+    .fill(
+      '## Ideia central\nLeia `a` e `b`.\n\n- some os dois\n- imprima\n```python\nprint(a + b)\n```',
+    );
+  await editor.getByLabel('Exemplo de código (opcional)').fill('a, b = map(int, input().split())');
+  await editor.getByRole('checkbox', { name: 'O primeiro de muitos' }).check();
+  await editor.getByLabel('Laboratório visual').selectOption({ label: 'Bubble sort' });
+  await editor.getByRole('button', { name: 'Adicionar material' }).click();
+  await editor.getByLabel('Nome do material 1').fill('Slides da aula');
+  await editor.getByLabel('Link do material 1').fill('javascript:alert(1)');
+  await editor.getByRole('button', { name: 'Publicar aula' }).click();
+  await expect(editor.getByRole('alert')).toContainText('https://');
+  await editor.getByLabel('Link do material 1').fill('https://example.org/slides');
+  await editor.getByRole('button', { name: 'Publicar aula' }).click();
+  const item = page.getByRole('button', { name: /Somando com confiança/ });
+  await expect(item).toContainText('aula de 10/12 · 1 desafio · laboratório · 1 material');
+  await item.click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Somando com confiança' }),
+  ).toBeVisible();
+  await expect(page.getByText('quinta-feira, 10 de dezembro de 2026')).toBeVisible();
+  const main = page.locator('.lesson-main');
+  await expect(main.getByRole('heading', { name: 'Ideia central' })).toBeVisible();
+  await expect(main.getByRole('listitem').filter({ hasText: 'Explicar o caso 0 0' })).toBeVisible();
+  await expect(main.locator('code').filter({ hasText: /^a$/ })).toBeVisible();
+  await expect(main.locator('pre')).toHaveCount(2);
+  await expect(page.getByRole('link', { name: /Slides da aula/ })).toHaveAttribute(
+    'href',
+    'https://example.org/slides',
+  );
+  await page.getByRole('button', { name: 'Editar aula' }).click();
+  const edit = page.getByRole('dialog', { name: 'Editar aula' });
+  await expect(edit.getByRole('combobox', { name: 'Turma' })).toBeDisabled();
+  await edit.getByLabel('Título da aula').fill('Somando sem medo');
+  await edit.getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Somando sem medo' })).toBeVisible();
+
+  await switchPerspective(page, 'student');
+  await nav(page, 'Minhas turmas');
+  await page.getByRole('button', { name: /Somando sem medo/ }).click();
+  await expect(page.getByRole('button', { name: 'Editar aula' })).toHaveCount(0);
+  await expect(page.getByText('0 de 1 concluídos')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.getByRole('button', { name: 'Abrir laboratório' }).click();
+  await expect(page.locator('.visual-heading')).toContainText('Bubble sort');
+
+  await switchPerspective(page, 'teacher');
+  await nav(page, 'Aulas e desafios');
+  await page.getByRole('button', { name: /Somando sem medo/ }).click();
+  await page.getByRole('button', { name: 'Excluir aula' }).click();
+  await page
+    .getByRole('dialog', { name: 'Excluir aula?' })
+    .getByRole('button', { name: 'Excluir aula' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Aulas e desafios' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Somando sem medo/ })).toHaveCount(0);
 });

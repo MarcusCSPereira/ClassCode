@@ -431,4 +431,57 @@ describe('supabaseRepository', () => {
     expect(rpc).toHaveBeenNthCalledWith(1, 'list_problem_lists', undefined);
     expect(rpc).toHaveBeenNthCalledWith(2, 'save_problem_list', { payload });
   });
+
+  it('salva, exclui e converte aulas completas', async () => {
+    const remoteLesson = {
+      id: 'lesson-1',
+      classroomId: 'class-1',
+      moduleId: 'foundations',
+      title: 'Somando',
+      content: 'Some.',
+      scheduledFor: '2026-12-10',
+      objectives: ['Ler'],
+      codeExample: 'print(1)',
+      labId: 'binary',
+      materials: [{ label: 'Slides', url: 'https://example.org' }],
+      problemIds: ['problem-1'],
+      updatedAt: '2026-12-03T10:00:00.000Z',
+    };
+    const rpc = vi
+      .fn<SupabaseRpcClient['rpc']>()
+      .mockResolvedValueOnce({
+        data: [
+          remoteLesson,
+          { id: 'old', classroomId: 'class-1', moduleId: 'loops', title: 'Antiga', content: 'x' },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: 'lesson-1', error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    const repo = createSupabaseRepository({ rpc });
+    const { updatedAt: _updatedAt, ...lesson } = remoteLesson;
+    await expect(repo.listLessons()).resolves.toEqual([
+      lesson,
+      {
+        id: 'old',
+        classroomId: 'class-1',
+        moduleId: 'loops',
+        title: 'Antiga',
+        content: 'x',
+        objectives: [],
+        problemIds: [],
+        materials: [],
+      },
+    ]);
+    await expect(repo.saveLesson(lesson)).resolves.toBe('lesson-1');
+    await repo.deleteLesson('lesson-1');
+    expect(rpc).toHaveBeenNthCalledWith(2, 'save_lesson', { payload: lesson });
+    expect(rpc).toHaveBeenNthCalledWith(3, 'delete_lesson', { lid: 'lesson-1' });
+    const bad = createSupabaseRepository({
+      rpc: vi
+        .fn()
+        .mockResolvedValue({ data: [{ ...remoteLesson, materials: [{ label: 1 }] }], error: null }),
+    });
+    await expect(bad.listLessons()).rejects.toThrow('lessons[0].materials[0].label');
+  });
 });

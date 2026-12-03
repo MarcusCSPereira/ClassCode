@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   attemptClock,
+  lessonHighlights,
+  normalizeLesson,
+  validateLesson,
   belongsToClassroom,
   clockText,
   durationText,
@@ -167,5 +170,52 @@ describe('cronômetro do desafio', () => {
       label: 'Aberto há 2 dias',
       running: true,
     });
+  });
+});
+
+describe('aula completa', () => {
+  const base = { classroomId: 'c', moduleId: 'foundations', title: 'Aula', content: 'Texto' };
+  it('normaliza e valida os campos novos', () => {
+    const lesson = normalizeLesson({
+      ...base,
+      title: ' Aula ',
+      objectives: [' Ler ', ''],
+      materials: [
+        { label: ' ', url: ' ' },
+        { label: 'Slides', url: 'https://example.org' },
+      ],
+      codeExample: '  ',
+      scheduledFor: '',
+    });
+    expect(lesson).toMatchObject({
+      title: 'Aula',
+      objectives: ['Ler'],
+      materials: [{ label: 'Slides', url: 'https://example.org' }],
+      problemIds: [],
+    });
+    expect(lesson.codeExample).toBeUndefined();
+    expect(lesson.scheduledFor).toBeUndefined();
+    expect(validateLesson(lesson)).toBeNull();
+    expect(validateLesson({ ...lesson, scheduledFor: '2026-02-31' })).toMatch(/data/);
+    expect(validateLesson({ ...lesson, materials: [{ label: 'x', url: 'ftp://a' }] })).toMatch(
+      /https/,
+    );
+    expect(validateLesson({ ...lesson, problemIds: ['a', 'a'] })).toMatch(/desafios/);
+    expect(validateLesson({ ...lesson, labId: 'Com Espaço' })).toMatch(/laboratório/);
+  });
+  it('resume o que a aula traz', () => {
+    expect(lessonHighlights(base)).toEqual([]);
+    expect(
+      lessonHighlights({
+        ...base,
+        scheduledFor: '2026-12-10',
+        problemIds: ['a'],
+        labId: 'binary',
+        materials: [
+          { label: 'a', url: 'https://a.org' },
+          { label: 'b', url: 'https://b.org' },
+        ],
+      }),
+    ).toEqual(['aula de 10/12', '1 desafio', 'laboratório', '2 materiais']);
   });
 });

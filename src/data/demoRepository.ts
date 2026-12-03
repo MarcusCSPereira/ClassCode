@@ -2,7 +2,9 @@ import { modules, problems as defaultCatalog } from '../lib/catalog';
 import {
   belongsToClassroom,
   normalizeClassCode,
+  normalizeLesson,
   remainingHintSeconds,
+  validateLesson,
   validateProblem,
   visibleLessons,
   visibleProblemLists,
@@ -15,6 +17,7 @@ import {
   RepositoryError,
   type ActivityRow,
   type ClassCodeRepository,
+  type LessonInput,
   type ProblemSummary,
 } from './repository';
 
@@ -87,6 +90,30 @@ export function createDemoRepository(
           }),
         };
       });
+  }
+  async function saveLesson({ id, ...input }: LessonInput) {
+    requireTeacher();
+    const existing = id ? state().lessons.find((l) => l.id === id) : undefined;
+    if (id && !existing) throw new RepositoryError('owner_required');
+    if (!state().classes.some((c) => c.id === input.classroomId))
+      throw new RepositoryError('owner_required');
+    // Like the database, a lesson never moves to another class.
+    if (existing && existing.classroomId !== input.classroomId)
+      throw new RepositoryError('invalid_lesson');
+    const lesson = normalizeLesson(input);
+    const classProblems = classroomProblemIds(catalog, state(), lesson.classroomId);
+    if (
+      validateLesson(lesson) ||
+      !modules.some((module) => module.id === lesson.moduleId) ||
+      (lesson.problemIds ?? []).some((pid) => !classProblems.has(pid))
+    )
+      throw new RepositoryError('invalid_lesson');
+    const saved = { ...lesson, id: id ?? crypto.randomUUID() };
+    store.update((s) => ({
+      ...s,
+      lessons: id ? s.lessons.map((l) => (l.id === id ? saved : l)) : [saved, ...s.lessons],
+    }));
+    return saved.id;
   }
   /** Removes the review of a problem, as the database does when the completion changes. */
   const withoutReview = (s: DemoState, problemId: string): DemoState => {
@@ -214,22 +241,14 @@ export function createDemoRepository(
       return visibleLessons(state());
     },
     async publishLesson(input) {
+      return saveLesson(input);
+    },
+    saveLesson,
+    async deleteLesson(lessonId) {
       requireTeacher();
-      if (!state().classes.some((c) => c.id === input.classroomId))
+      if (!state().lessons.some((l) => l.id === lessonId))
         throw new RepositoryError('owner_required');
-      const title = input.title.trim();
-      const content = input.content.trim();
-      if (
-        !title ||
-        title.length > 100 ||
-        !content ||
-        content.length > 10000 ||
-        !modules.some((module) => module.id === input.moduleId)
-      )
-        throw new RepositoryError('invalid_lesson');
-      const lesson = { ...input, id: crypto.randomUUID(), title, content };
-      store.update((s) => ({ ...s, lessons: [lesson, ...s.lessons] }));
-      return lesson.id;
+      store.update((s) => ({ ...s, lessons: s.lessons.filter((l) => l.id !== lessonId) }));
     },
     async listProblemLists(classroomId) {
       const lists = visibleProblemLists(state());

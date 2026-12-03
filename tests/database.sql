@@ -170,7 +170,104 @@ do $$ begin
     if sqlerrm <> 'teacher_required' then raise; end if;
   end;
 end; $$;
+-- Complete lessons (202612030001): objectives, materials, linked challenges, edit and delete.
+select public.test_assert(not has_function_privilege('anon','public.save_lesson(jsonb)','execute'),'anonymous lesson save denied');
+select public.test_assert(not has_function_privilege('anon','public.delete_lesson(uuid)','execute'),'anonymous lesson delete denied');
+select public.test_assert(not has_table_privilege('authenticated','private.lesson_problems','select'),'lesson challenges go through list_lessons');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into public.problems(classroom_id,module_id,title,difficulty,minutes,objective,statement,input_spec,output_spec,constraints_spec,example_input,example_output)
+values (:'cid','foundations','Rascunho da aula','basic',10,'Somar','Some a e b','a b','a+b','0 ≤ a,b ≤ 10','2 3','5') returning id as draft_pid \gset
+select public.save_lesson(jsonb_build_object(
+  'classroomId',:'cid','moduleId','foundations','title','  Aula completa  ','content','## Ideia\nSome os valores.',
+  'scheduledFor','2026-12-10','objectives',jsonb_build_array('Ler dois inteiros','  ','Exibir a soma'),
+  'codeExample','print(1 + 2)','labId','binary',
+  'problemIds',jsonb_build_array(:'pid',:'draft_pid'),
+  'materials',jsonb_build_array(jsonb_build_object('label',' Slides ','url','https://example.org/slides'))
+)) as full_lid \gset
+select set_config('test.full_lid',:'full_lid',false);
+select set_config('test.remote_pid',:'remote_pid',false), set_config('test.imported_cid',:'imported_cid',false);
+select value as owner_lesson from jsonb_array_elements(public.list_lessons()) value where value->>'id'=:'full_lid' \gset
+select public.test_assert((:'owner_lesson'::jsonb)->>'title'='Aula completa','lesson title is trimmed');
+select public.test_assert((:'owner_lesson'::jsonb)->'objectives'='["Ler dois inteiros","Exibir a soma"]'::jsonb,'blank objectives are dropped');
+select public.test_assert((:'owner_lesson'::jsonb)->>'scheduledFor'='2026-12-10','lesson keeps its date');
+select public.test_assert((:'owner_lesson'::jsonb)->'materials'->0->>'label'='Slides','material label is trimmed');
+select public.test_assert(jsonb_array_length((:'owner_lesson'::jsonb)->'problemIds')=2,'owner sees linked draft challenge');
+select public.test_assert((:'owner_lesson'::jsonb)->>'labId'='binary','lesson keeps its visual lab');
+do $$
+declare bad jsonb;
+begin
+  foreach bad in array array[
+    '{"materials":[{"label":"Truque","url":"javascript:alert(1)"}]}'::jsonb,
+    '{"objectives":["1","2","3","4","5","6","7"]}'::jsonb,
+    jsonb_build_object('problemIds',jsonb_build_array(current_setting('test.remote_pid'))),
+    '{"labId":"Fora do Padrão"}'::jsonb,
+    '{"scheduledFor":"2026-13-40"}'::jsonb,
+    '{"title":"   "}'::jsonb
+  ] loop
+    begin
+      perform public.save_lesson(jsonb_build_object(
+        'classroomId',current_setting('test.cid'),'moduleId','foundations','title','Válida','content','Conteúdo'
+      ) || bad);
+      raise exception 'invalid lesson accepted: %', bad;
+    exception when others then
+      if sqlerrm <> 'invalid_lesson' then raise; end if;
+    end;
+  end loop;
+  begin
+    perform public.save_lesson(jsonb_build_object(
+      'id',current_setting('test.full_lid'),'classroomId',current_setting('test.imported_cid'),
+      'moduleId','foundations','title','Mudou de turma','content','Conteúdo'));
+    raise exception 'lesson moved to another classroom';
+  exception when others then
+    if sqlerrm <> 'invalid_lesson' then raise; end if;
+  end;
+end; $$;
+select public.save_lesson(jsonb_build_object(
+  'id',:'full_lid','classroomId',:'cid','moduleId','loops','title','Aula editada','content','Novo conteúdo',
+  'problemIds',jsonb_build_array(:'pid',:'draft_pid')
+)) = :'full_lid'::uuid as same_lesson \gset
+select public.test_assert(:'same_lesson'::boolean,'editing keeps the lesson id');
+select value as edited_lesson from jsonb_array_elements(public.list_lessons()) value where value->>'id'=:'full_lid' \gset
+select public.test_assert((:'edited_lesson'::jsonb)->>'title'='Aula editada' and (:'edited_lesson'::jsonb)->>'moduleId'='loops','owner edits the lesson');
+select public.test_assert(not ((:'edited_lesson'::jsonb) ? 'materials' and jsonb_array_length((:'edited_lesson'::jsonb)->'materials')>0),'edit replaces the materials');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$ begin
+  begin
+    perform public.save_lesson(jsonb_build_object('id',current_setting('test.full_lid'),'classroomId',current_setting('test.cid'),'moduleId','foundations','title','Invasão','content','x'));
+    raise exception 'unrelated teacher edited lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'owner_required' then raise; end if;
+  end;
+  begin
+    perform public.delete_lesson(current_setting('test.full_lid')::uuid);
+    raise exception 'unrelated teacher deleted lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'owner_required' then raise; end if;
+  end;
+end; $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select value as member_lesson from jsonb_array_elements(public.list_lessons()) value where value->>'id'=:'full_lid' \gset
+select public.test_assert((:'member_lesson'::jsonb)->'problemIds'=jsonb_build_array(:'pid'),'member sees only published challenges of the lesson');
+do $$ begin
+  begin
+    perform public.save_lesson(jsonb_build_object('classroomId',current_setting('test.cid'),'moduleId','foundations','title','Aluno','content','x'));
+    raise exception 'student saved lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'teacher_required' then raise; end if;
+  end;
+  begin
+    perform public.delete_lesson(current_setting('test.full_lid')::uuid);
+    raise exception 'student deleted lesson';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'owner_required' then raise; end if;
+  end;
+end; $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select public.delete_lesson(:'full_lid');
+select public.test_assert(not exists(select 1 from jsonb_array_elements(public.list_lessons()) value where value->>'id'=:'full_lid'),'owner deletes the lesson');
 reset role;
+select public.test_assert(not exists(select 1 from private.lesson_problems where lesson_id=:'full_lid'),'deleting a lesson removes its challenge links');
+delete from public.problems where id=:'draft_pid';
 -- Judge cases (202611240001): only the service role reads them, after the access check.
 select public.test_assert(not has_function_privilege('authenticated','public.judge_cases(uuid,uuid)','execute'),'students cannot read judge cases');
 select public.test_assert(not has_function_privilege('anon','public.judge_cases(uuid,uuid)','execute'),'anonymous cannot read judge cases');

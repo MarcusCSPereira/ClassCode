@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { modules } from '../lib/catalog';
-import { MAX_HIDDEN_TESTS, validateProblem } from '../lib/domain';
+import {
+  DEFAULT_HINT_MINUTES,
+  MAX_HIDDEN_TESTS,
+  MAX_HINT_MINUTES,
+  validateProblem,
+} from '../lib/domain';
 import type { Classroom, Problem, ProblemTest } from '../lib/types';
 import type { EditableProblem, ProblemInput } from '../data/repository';
 
 /** What happens after saving: close the editor, or go on to validate and publish. */
 export type AfterSave = 'close' | 'validate';
+
+const hintLabels = ['Direção', 'Estratégia', 'Pseudocódigo'];
 
 export default function ProblemEditor({
   classes,
@@ -51,8 +58,8 @@ export default function ProblemEditor({
           exampleOutput: get('exampleOutput'),
           externalUrl: get('externalUrl') || undefined,
           authorClassId: initial?.authorClassId ?? get('class'),
-          hints: [180, 420, 720].map((afterSeconds, i) => ({
-            afterSeconds,
+          hints: hintLabels.map((_, i) => ({
+            afterSeconds: Number(get(`hintMinutes${i}`) || NaN) * 60,
             text: get(`hint${i}`),
           })),
           tests,
@@ -88,7 +95,7 @@ export default function ProblemEditor({
           {initial.attempts === 1
             ? '1 aluno já abriu esta questão.'
             : `${initial.attempts} alunos já abriram esta questão.`}{' '}
-          Mudar o enunciado ou os casos muda a questão para todos, inclusive para quem já concluiu.
+          Alterações no enunciado, nos casos ou nas dicas valem para toda a turma.
         </p>
       )}
       <label>
@@ -200,15 +207,31 @@ export default function ProblemEditor({
           placeholder="https://cses.fi/problemset/task/..."
         />
       </label>
-      {[
-        'Direção · após 3 minutos',
-        'Estratégia · após 7 minutos',
-        'Pseudocódigo · após 12 minutos',
-      ].map((label, i) => (
-        <label key={i}>
-          Dica {i + 1}: {label}
-          <textarea name={`hint${i}`} rows={2} required defaultValue={initial?.hints[i]?.text} />
-        </label>
+      <p className="helper">
+        Defina os minutos de liberação em ordem crescente, a partir da primeira abertura do desafio.
+        Use 0 para liberar a primeira dica assim que o aluno abrir a questão.
+      </p>
+      {hintLabels.map((label, i) => (
+        <div className="form-grid" key={label}>
+          <label>
+            Dica {i + 1}: {label}
+            <textarea name={`hint${i}`} rows={2} required defaultValue={initial?.hints[i]?.text} />
+          </label>
+          <label>
+            Liberar dica {i + 1} após (min)
+            <input
+              name={`hintMinutes${i}`}
+              type="number"
+              min={0}
+              max={MAX_HINT_MINUTES}
+              step={1}
+              defaultValue={
+                initial?.hints[i] ? initial.hints[i].afterSeconds / 60 : DEFAULT_HINT_MINUTES[i]
+              }
+              required
+            />
+          </label>
+        </div>
       ))}
       <fieldset className="test-cases">
         <legend>Casos de teste ocultos</legend>

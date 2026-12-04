@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Code2, KeyRound, UserPlus } from 'lucide-react';
+import { ArrowRight, Code2, UserPlus } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export default function AuthPanel({ client }: { client: SupabaseClient }) {
@@ -44,7 +44,7 @@ export default function AuthPanel({ client }: { client: SupabaseClient }) {
     setMessage(error?.message ?? 'Enviamos as instruções de recuperação para o email informado.');
   }
   return (
-    <main className="auth-shell">
+    <main className={mode === 'login' ? 'auth-shell auth-login' : 'auth-shell'}>
       <section className="auth-card card">
         <div className="auth-brand">
           <span className="brand-mark">
@@ -53,7 +53,7 @@ export default function AuthPanel({ client }: { client: SupabaseClient }) {
           <strong>classcode</strong>
         </div>
         <span className="eyebrow">AMBIENTE INSTITUCIONAL</span>
-        <h1>{mode === 'login' ? 'Continue sua jornada.' : 'Crie sua conta de estudante.'}</h1>
+        <h1>{mode === 'login' ? 'Entre na sua conta' : 'Crie sua conta de estudante.'}</h1>
         <p>
           Entre com sua identidade real. O papel de professor é concedido somente por um operador
           autorizado.
@@ -91,9 +91,9 @@ export default function AuthPanel({ client }: { client: SupabaseClient }) {
             </p>
           )}
           <button className="button primary" disabled={busy}>
-            {mode === 'login' ? <KeyRound size={16} /> : <UserPlus size={16} />}
+            {mode === 'signup' && <UserPlus size={16} />}
             {busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}
-            <ArrowRight size={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
           {mode === 'login' && (
             <button

@@ -73,6 +73,9 @@ test('professor publica aula e desafio para a turma e aluno acessa após matríc
     await page.getByLabel(label, { exact: true }).fill('Conteúdo de teste');
   for (const text of ['Dica 1:', 'Dica 2:', 'Dica 3:'])
     await page.getByLabel(text, { exact: false }).fill('Pense em somar os valores.');
+  await expect(page.getByLabel('Liberar dica 1 após (min)')).toHaveValue('3');
+  await page.getByLabel('Liberar dica 1 após (min)').fill('0');
+  await page.getByLabel('Liberar dica 2 após (min)').fill('1');
   // New problems start as drafts; publishing goes through validation (CC-24).
   await page.getByRole('button', { name: 'Salvar e validar' }).click();
   await page.getByRole('button', { name: 'Publicar sem validar' }).click();
@@ -99,6 +102,11 @@ test('professor publica aula e desafio para a turma e aluno acessa após matríc
     true,
   );
   await page.getByRole('button', { name: 'Voltar às minhas turmas' }).click();
+  await page.getByRole('button', { name: 'Soma da turma B', exact: true }).click();
+  await page.getByRole('button', { name: 'Dicas progressivas' }).click();
+  await expect(page.getByRole('button', { name: 'Libera após 1 min' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Revelar dica', exact: true }).click();
+  await expect(page.getByText('Pense em somar os valores.', { exact: true })).toBeVisible();
   await page.goto('/#teacher-content');
   await expect(page.getByRole('heading', { name: 'Área do professor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Nova aula', exact: true })).toHaveCount(0);
@@ -532,6 +540,12 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
   await draft.getByRole('button', { name: 'Editar Dobro de n' }).click();
   const editor = page.getByRole('dialog', { name: 'Editar questão' });
   await expect(editor.getByLabel('Saída esperada do caso 2')).toHaveValue('42');
+  await editor.getByLabel('Liberar dica 2 após (min)').fill('3');
+  await editor.getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(editor.getByRole('alert')).toHaveText(
+    'Cada dica precisa ser liberada depois da anterior.',
+  );
+  await editor.getByLabel('Liberar dica 2 após (min)').fill('8');
   await editor.getByLabel('Título', { exact: true }).fill('Dobro de um número');
   await editor.getByRole('button', { name: 'Salvar alterações' }).click();
   const published = list.getByRole('listitem').filter({ hasText: 'Dobro de um número' });

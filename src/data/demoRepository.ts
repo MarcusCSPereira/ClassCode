@@ -353,7 +353,13 @@ export function createDemoRepository(
     },
     async revealHint(problemId, ordinal) {
       const hint = accessibleProblem(problemId).hints[ordinal - 1];
-      if (!hint || remainingHintSeconds(hint, state().startedAt[problemId], now()) > 0)
+      const startedAt = state().startedAt[problemId];
+      const viewed = state().hintViews[problemId]?.some((v) => v.ordinal === ordinal);
+      if (
+        !hint ||
+        startedAt === undefined ||
+        (!viewed && remainingHintSeconds(hint, startedAt, now()) > 0)
+      )
         throw new RepositoryError('hint_locked');
       store.update((s) =>
         s.hintViews[problemId]?.some((v) => v.ordinal === ordinal)

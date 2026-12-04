@@ -59,8 +59,8 @@ export default function ProblemsPage({
       <div className="info-strip">
         <Lightbulb size={19} />
         <p>
-          Dicas progressivas são liberadas após <strong>3, 7 e 12 minutos</strong> de tentativa. O
-          tempo começa quando você abre o desafio.
+          Cada dica é liberada no tempo definido para o desafio, contado a partir da primeira
+          abertura.
         </p>
       </div>
     </>

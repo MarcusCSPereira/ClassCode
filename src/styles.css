@@ -2751,6 +2751,72 @@ main {
 .auth-brand + .eyebrow {
   margin-top: 8px;
 }
+.auth-login {
+  padding: clamp(16px, 5vw, 48px);
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 65%), var(--canvas);
+}
+.auth-login .auth-card {
+  gap: 14px;
+  padding: clamp(22px, 6vw, 42px);
+  border-radius: 22px;
+  box-shadow: 0 18px 56px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.auth-login .auth-brand {
+  font-family: 'Manrope', sans-serif;
+  letter-spacing: -0.6px;
+}
+.auth-login .auth-brand .brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  color: var(--accent-text);
+}
+.auth-login .eyebrow {
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--accent-text);
+}
+.auth-login .auth-card h1 {
+  line-height: 1.15;
+}
+.auth-login .auth-card > p {
+  font-size: 14px;
+}
+.auth-login .form-stack {
+  margin-top: 10px;
+  gap: 15px;
+}
+.auth-login .form-stack label {
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-login .form-stack input {
+  min-height: 48px;
+  border-radius: 10px;
+  background: var(--canvas);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 400;
+}
+.auth-login .button.primary {
+  min-height: 48px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.auth-login .text-button {
+  justify-content: center;
+  min-height: 44px;
+  font-size: 13px;
+}
+.auth-login .auth-card > .text-button {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
 .help-content {
   display: flex;
   flex-direction: column;

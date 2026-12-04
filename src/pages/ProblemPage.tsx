@@ -224,7 +224,7 @@ export default function ProblemPage({
                         {['Uma direção', 'Uma estratégia', 'Mais perto da solução'][i]}
                       </strong>
                       <span className="mono">
-                        {remaining > 0 ? clockText(remaining) : 'Disponível'}
+                        {!revealed && remaining > 0 ? clockText(remaining) : 'Disponível'}
                       </span>
                     </div>
                     {revealed ? (
@@ -232,7 +232,7 @@ export default function ProblemPage({
                     ) : (
                       <button
                         className="button secondary full"
-                        disabled={remaining > 0}
+                        disabled={startedAt === undefined || remaining > 0}
                         onClick={() => loadHint(ordinal)}
                       >
                         {remaining ? <LockKeyhole size={15} /> : <Lightbulb size={15} />}

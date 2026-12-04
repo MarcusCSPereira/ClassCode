@@ -1,6 +1,8 @@
 import type { DemoState, Hint, Lesson, Problem, ProblemStatus } from './types';
 /** Key kept from the first release; the stored `version` field drives migration. */
 export const STORAGE_KEY = 'classcode.demo.v1';
+export const DEFAULT_HINT_MINUTES = [3, 7, 12] as const;
+export const MAX_HINT_MINUTES = 180;
 export function initialState(now = Date.now()): DemoState {
   return {
     version: 2,
@@ -105,6 +107,15 @@ export function validateProblem(p: Omit<Problem, 'id' | 'source'>): string | nul
     return 'Preencha todos os campos do padrão de questão.';
   if (p.hints.length !== 3 || p.hints.some((h) => !h.text.trim()))
     return 'Escreva as três dicas progressivas.';
+  const delays = p.hints.map(({ afterSeconds }) => afterSeconds / 60);
+  if (
+    delays.some(
+      (minutes) => !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_HINT_MINUTES,
+    )
+  )
+    return `Use minutos inteiros de 0 a ${MAX_HINT_MINUTES} nas dicas.`;
+  if (delays[0] >= delays[1] || delays[1] >= delays[2])
+    return 'Cada dica precisa ser liberada depois da anterior.';
   if (p.externalUrl && !safeExternalUrl(p.externalUrl))
     return 'Use um link HTTPS de CSES, Codeforces, AtCoder, LeetCode ou beecrowd.';
   const tests = p.tests ?? [];

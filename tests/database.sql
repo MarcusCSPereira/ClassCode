@@ -304,6 +304,7 @@ select public.save_problem(jsonb_build_object(
 select set_config('test.lifecycle_pid',:'lifecycle_pid',false);
 select public.get_problem_for_edit(:'lifecycle_pid') as edit_payload \gset
 select public.test_assert(:'edit_payload'::jsonb->>'status'='draft','new problems start as drafts');
+select public.test_assert(:'edit_payload'::jsonb->'hints'->0->>'afterSeconds'='180','older payloads keep the default hint delays');
 select public.test_assert(jsonb_array_length(:'edit_payload'::jsonb->'tests')=2 and :'edit_payload'::jsonb->'hints'->0->>'text'='D1','owner reads hints and hidden cases to edit');
 select public.test_assert(exists(select 1 from jsonb_array_elements(public.list_problems()) p where p->>'id'=:'lifecycle_pid' and p->>'status'='draft'),'owner lists own drafts');
 reset role;
@@ -334,12 +335,26 @@ begin
   begin perform public.save_problem(base || jsonb_build_object('tests',(select jsonb_agg(jsonb_build_object('stdin','1','expectedOutput','1')) from generate_series(1,20)))); raise exception 'twenty hidden cases accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
   begin perform public.save_problem(base || jsonb_build_object('tests',jsonb_build_array(jsonb_build_object('stdin','1','expectedOutput','  ')))); raise exception 'blank expected output accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
   begin perform public.save_problem(base || jsonb_build_object('minutes','muito')); raise exception 'non-numeric minutes accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
+  begin perform public.save_problem(jsonb_set(base,'{hints,1,afterSeconds}','180')); raise exception 'equal hint delays accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
+  begin perform public.save_problem(jsonb_set(base,'{hints,0,afterSeconds}','30')); raise exception 'fractional minute accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
   begin perform public.set_problem_status(current_setting('test.lifecycle_pid')::uuid,'deleted'); raise exception 'unknown status accepted'; exception when others then if sqlerrm <> 'invalid_problem' then raise; end if; end;
 end; $$;
+select public.save_problem(jsonb_set(jsonb_set(public.get_problem_for_edit(:'lifecycle_pid'),'{hints,0,afterSeconds}','0'),'{hints,1,afterSeconds}','60'));
 select public.set_problem_status(:'lifecycle_pid','published');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 select public.test_assert(exists(select 1 from jsonb_array_elements(public.list_problems()) p where p->>'id'=:'lifecycle_pid' and p->>'status'='published'),'students list published problems');
+select public.test_assert(exists(select 1 from jsonb_array_elements(public.list_problems()) p
+  where p->>'id'=:'lifecycle_pid' and p->'hints'->0 = '{"afterSeconds":0}'::jsonb
+    and p->'hints'->1 = '{"afterSeconds":60}'::jsonb),'students see custom delays without hint text');
 select public.start_attempt(:'lifecycle_pid') is not null as opened \gset
+select public.test_assert(public.get_hint(:'lifecycle_pid',1)='D1','zero-minute hint unlocks at opening');
+do $$ begin
+  begin perform public.get_hint(current_setting('test.lifecycle_pid')::uuid,2); raise exception 'custom-delay hint leaked'; exception when insufficient_privilege then null; end;
+end; $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select public.save_problem(jsonb_set(jsonb_set(public.get_problem_for_edit(:'lifecycle_pid'),'{hints,0,afterSeconds}','60'),'{hints,1,afterSeconds}','120'));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select public.test_assert(public.get_hint(:'lifecycle_pid',1)='D1','read hint stays accessible after its delay increases');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 select public.test_assert((public.get_problem_for_edit(:'lifecycle_pid')->>'attempts')::integer=1,'owner sees how many students opened the problem');
 select public.set_problem_status(:'lifecycle_pid','archived');

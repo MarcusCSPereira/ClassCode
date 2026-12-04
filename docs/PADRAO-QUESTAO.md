@@ -19,13 +19,15 @@ Questões externas também têm esse registro pedagógico, com URL e atribuiçã
 
 ## Ajuda progressiva
 
-| Liberação | Nível        | Papel da dica                                                          |
-| --------- | ------------ | ---------------------------------------------------------------------- |
-| 3 min     | Direção      | Pergunta ou observação sobre o problema; não entregar a implementação  |
-| 7 min     | Estratégia   | Estrutura/técnica, invariante ou redução relevante                     |
-| 12 min    | Pseudocódigo | Passos concretos e armadilhas, evitando simplesmente colar uma solução |
+| Liberação padrão | Nível        | Papel da dica                                                          |
+| ---------------- | ------------ | ---------------------------------------------------------------------- |
+| 3 min            | Direção      | Pergunta ou observação sobre o problema; não entregar a implementação  |
+| 7 min            | Estratégia   | Estrutura/técnica, invariante ou redução relevante                     |
+| 12 min           | Pseudocódigo | Passos concretos e armadilhas, evitando simplesmente colar uma solução |
 
-O relógio começa quando a tentativa é criada. Sair e voltar não reinicia; o tempo de parede continua. Na demonstração o relógio e as dicas são locais; na versão institucional, a autoridade é o banco e a dica bloqueada não deve sair do servidor.
+O professor pode ajustar os três tempos no editor do desafio. Os valores são minutos inteiros de 0 a 180, em ordem crescente. Use 0 para liberar a primeira dica assim que o aluno abrir a questão.
+
+O tempo é contado desde a primeira abertura do desafio, inclusive quando o aluno sai da tela. Se o professor alterar os tempos, as dicas já lidas continuam acessíveis. Na demonstração a liberação é calculada no navegador. No modo institucional, o banco controla o acesso ao texto de cada dica.
 
 As três linguagens têm o mesmo objetivo, entrada/saída e critérios de correção. Em uma integração com judge, validar limites por runtime e usar soluções de referência para cada linguagem. Não penalizar Java/Python por configuração de tempo baseada somente em C++.
 

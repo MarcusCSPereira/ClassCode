@@ -1511,6 +1511,70 @@ main {
 .classroom-card h2 {
   font-size: 18px;
 }
+.classroom-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.classroom-name:hover {
+  color: var(--accent);
+}
+.classroom-name svg {
+  flex-shrink: 0;
+}
+.classroom-open {
+  width: 100%;
+  margin-top: 8px;
+}
+.classroom-filter {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+.classroom-filter label {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+  font-weight: 600;
+}
+.classroom-filter select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--surface);
+}
+.class-detail .classroom-card {
+  max-width: 900px;
+}
+.class-detail .classroom-top {
+  margin-bottom: 8px;
+}
+.class-detail .class-challenges > strong {
+  font-size: 17px;
+}
+.class-detail .class-challenges button {
+  font-size: 14px;
+  padding: 16px 0;
+}
+.class-detail .class-code {
+  max-width: 320px;
+}
+.classroom-card > .classroom-summary {
+  font-size: 12px;
+  margin: 18px 0 10px;
+}
 .classroom-card > p {
   font-size: 11px;
   color: #63708a;
@@ -1649,14 +1713,17 @@ main {
   overflow-wrap: anywhere;
 }
 .lesson-content {
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 15px;
+  line-height: 1.85;
   color: var(--text);
   overflow-wrap: anywhere;
 }
 .lesson-content h3 {
-  margin: 20px 0 8px;
-  font-size: 15px;
+  margin: 36px 0 14px;
+  font-size: 20px;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+  scroll-margin-top: 28px;
 }
 .lesson-content h3:first-child {
   margin-top: 0;
@@ -1664,7 +1731,138 @@ main {
 .lesson-content p,
 .lesson-content ul,
 .lesson-content ol {
-  margin: 0 0 12px;
+  margin: 0 0 18px;
+}
+.lesson-content li + li {
+  margin-top: 8px;
+}
+.lesson-content h3:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+.lesson-reading-meta {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.lesson-reading-meta span {
+  margin: 0 7px;
+}
+.lesson-figure {
+  margin: 26px 0;
+}
+.lesson-image-scroll {
+  overflow-x: auto;
+  border-radius: 12px;
+  background: #11162a;
+}
+.lesson-figure img {
+  display: block;
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+}
+.lesson-figure figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.lesson-image-fallback {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.lesson-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 20px 0 24px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.lesson-table-scroll table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 380px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lesson-table-scroll th,
+.lesson-table-scroll td {
+  padding: 12px 15px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.lesson-table-scroll th {
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+.lesson-table-scroll tr:last-child td {
+  border-bottom: 0;
+}
+.lesson-outline {
+  padding: 18px 0;
+  border-block: 1px solid var(--border);
+}
+.lesson-outline summary,
+.lesson-answer summary {
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.lesson-outline ol {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+}
+.lesson-outline button {
+  display: flex;
+  gap: 10px;
+  text-align: left;
+  padding: 7px 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.lesson-outline button span {
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+.lesson-outline button:hover {
+  color: var(--accent-text);
+}
+.lesson-answer {
+  margin: 20px 0 28px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+.lesson-answer summary {
+  color: var(--accent-text);
+}
+.lesson-answer p {
+  margin: 14px 0 0;
+  font-size: 14px;
+}
+.lesson-reference summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lesson-reference summary svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.lesson-reference .lesson-code {
+  margin-top: 14px;
 }
 .lesson-content ul,
 .lesson-content ol {
@@ -1685,7 +1883,7 @@ main {
   background: var(--surface-muted);
   color: var(--text);
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   white-space: pre;
   overflow-x: auto;
@@ -1813,6 +2011,12 @@ main {
   }
 }
 @media (max-width: 760px) {
+  .lesson-outline ol {
+    grid-template-columns: 1fr;
+  }
+  .lesson-content {
+    font-size: 14px;
+  }
   .form-grid.three {
     grid-template-columns: 1fr;
   }
@@ -4446,4 +4650,173 @@ main {
 .checkbox-row input[type='checkbox'] {
   width: auto;
   margin: 0;
+}
+
+/* Experiments authored by teachers and editable algorithm inputs. */
+.lab-library {
+  margin-bottom: 28px;
+}
+.lab-library .section-heading {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.lab-library .section-heading p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.lab-class-filter {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  max-width: 100%;
+}
+.lab-class-filter select {
+  padding: 9px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-width: 100%;
+}
+.lab-experiment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
+}
+.lab-experiment {
+  display: grid;
+  gap: 9px;
+  padding: 20px;
+  text-align: left;
+  border: 1px solid var(--border);
+}
+.lab-experiment strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.lab-experiment span,
+.lab-experiment small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lab-experiment.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.lab-empty {
+  padding: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lab-workspace {
+  min-width: 0;
+}
+.lab-workspace > .lab-association {
+  padding: 24px 24px 0;
+  margin-bottom: 0;
+}
+.lab-association h2 {
+  font-size: 20px;
+  margin-top: 18px;
+}
+.lab-association .lesson-actions {
+  margin-top: 16px;
+}
+.lab-algorithms {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.visual-toolbar {
+  flex-wrap: wrap;
+  align-items: start;
+}
+.lab-input-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.lab-input-form label {
+  flex: 1 1 220px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.lab-input-form label.lab-target {
+  flex: 0 1 130px;
+}
+.lab-input-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 6px;
+}
+.lab-input-form .button {
+  padding: 11px 14px;
+}
+.lab-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 24px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lab-presets button {
+  font-size: 11px;
+}
+.lab-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.array-stage-scroll {
+  overflow-x: auto;
+}
+.array-stage-scroll .array-stage {
+  width: max-content;
+  min-width: 100%;
+  padding-inline: 4px;
+}
+.lab-timeline {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lab-timeline input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.lab-preview {
+  padding: 20px;
+  min-width: 0;
+}
+.lab-preview p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+@media (max-width: 650px) {
+  .lab-workspace .visualizer {
+    padding: 18px;
+  }
+  .lab-algorithms {
+    width: 100%;
+  }
+  .lab-algorithms button {
+    flex: 1 1 120px;
+  }
 }

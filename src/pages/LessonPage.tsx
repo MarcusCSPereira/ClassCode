@@ -19,6 +19,7 @@ import { isSafeMaterialUrl } from '../lib/domain';
 import type { ProblemSummary } from '../data/repository';
 import type { Classroom, Lesson } from '../lib/types';
 import LessonContent from '../components/LessonContent';
+import { parseLessonBlocks } from '../lib/lessonText';
 
 const longDate = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'long',
@@ -44,6 +45,7 @@ export default function LessonPage({
   onOpenLab,
   onEdit,
   onDelete,
+  backLabel,
 }: {
   lesson: Lesson;
   classroom?: Classroom;
@@ -59,6 +61,7 @@ export default function LessonPage({
   onOpenLab: (labId: string) => void;
   onEdit: () => void;
   onDelete: () => void;
+  backLabel?: string;
 }) {
   const topic = modules.find((m) => m.id === lesson.moduleId);
   const linked = (lesson.problemIds ?? [])
@@ -66,10 +69,15 @@ export default function LessonPage({
     .filter((p): p is ProblemSummary => Boolean(p));
   const materials = (lesson.materials ?? []).filter((m) => isSafeMaterialUrl(m.url));
   const doneCount = linked.filter((p) => solved.includes(p.id)).length;
+  const outline = parseLessonBlocks(lesson.content).flatMap((block, index) =>
+    block.kind === 'heading' ? [{ text: block.text, id: `lesson-section-${index}` }] : [],
+  );
+  const readingMinutes = Math.max(1, Math.ceil(lesson.content.split(/\s+/).length / 180));
   return (
     <>
       <button className="text-button back-button" onClick={onBack}>
-        <ArrowLeft size={16} /> {canEdit ? 'Voltar às aulas e desafios' : 'Voltar às minhas turmas'}
+        <ArrowLeft size={16} />{' '}
+        {backLabel ?? (canEdit ? 'Voltar às aulas e desafios' : 'Voltar às minhas turmas')}
       </button>
       <div className="page-title lesson-title">
         <div>
@@ -77,6 +85,17 @@ export default function LessonPage({
             {[classroom?.name, topic?.title].filter(Boolean).join(' · ').toUpperCase()}
           </div>
           <h1>{lesson.title}</h1>
+          <p className="lesson-reading-meta">
+            Leitura estimada: {readingMinutes} min <span aria-hidden="true">·</span>{' '}
+            {outline.length} tópicos{' '}
+            {linked.length > 0 && (
+              <>
+                {' '}
+                <span aria-hidden="true">·</span> {linked.length}{' '}
+                {linked.length === 1 ? 'desafio para praticar' : 'desafios para praticar'}
+              </>
+            )}
+          </p>
           {lesson.scheduledFor && (
             <p className="lesson-date">
               <CalendarDays size={16} /> Aula de {lessonDate(lesson.scheduledFor)}
@@ -108,6 +127,33 @@ export default function LessonPage({
               </ul>
             </section>
           )}
+          {outline.length > 2 && (
+            <details className="lesson-outline" open>
+              <summary>Nesta aula</summary>
+              <ol>
+                {outline.map((item, i) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const heading = document.getElementById(item.id);
+                        heading?.focus({ preventScroll: true });
+                        heading?.scrollIntoView({
+                          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                            ? 'instant'
+                            : 'smooth',
+                          block: 'start',
+                        });
+                      }}
+                    >
+                      <span>{String(i + 1).padStart(2, '0')}</span>
+                      {item.text}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
           <section aria-labelledby="lesson-body">
             <h2 id="lesson-body">
               <BookOpen size={18} /> Conteúdo
@@ -116,12 +162,14 @@ export default function LessonPage({
           </section>
           {lesson.codeExample && (
             <section aria-labelledby="lesson-example">
-              <h2 id="lesson-example">
-                <Code2 size={18} /> Exemplo de código
-              </h2>
-              <pre className="lesson-code">
-                <code>{lesson.codeExample}</code>
-              </pre>
+              <details className="lesson-reference">
+                <summary id="lesson-example">
+                  <Code2 size={18} /> Exemplo de código
+                </summary>
+                <pre className="lesson-code">
+                  <code>{lesson.codeExample}</code>
+                </pre>
+              </details>
             </section>
           )}
         </article>

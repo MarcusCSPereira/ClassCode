@@ -393,7 +393,54 @@ test('executar código envia só o código e mostra o veredito ou um erro claro'
 
   status = 404;
   await page.getByRole('button', { name: 'Executar código' }).click();
-  await expect(page.getByRole('alert')).toContainText('judge-submit foi publicada');
+  await expect(page.getByRole('alert')).toContainText('não está disponível nesta publicação');
+  await expect(result).toHaveCount(0);
+});
+
+test('resultado pertence ao código e à linguagem enviados, sem reaparecer após edição', async ({
+  page,
+}) => {
+  let finish: (() => void) | undefined;
+  await page.route('**/api/judge/submit', async (route) => {
+    await new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await route
+      .fulfill({
+        json: {
+          id: 'old',
+          verdict: 'accepted',
+          createdAt: '2026-11-25T00:00:00.000Z',
+          passedCases: 4,
+          totalCases: 4,
+        },
+      })
+      .catch(() => {}); // The browser may already have canceled this request.
+  });
+  await page.goto('/#problem/sum');
+  await page.getByRole('button', { name: 'Executar código' }).click();
+  await expect.poll(() => Boolean(finish)).toBe(true);
+  await page.getByLabel('Linguagem', { exact: true }).selectOption('cpp');
+  await expect(page.getByRole('button', { name: 'Executar código' })).toBeEnabled();
+  finish!();
+  const result = page.getByRole('status', { name: 'Resultado do Judge0' });
+  await expect(result).toHaveCount(0);
+  await page.unroute('**/api/judge/submit');
+  await page.route('**/api/judge/submit', async (route) => {
+    await route.fulfill({
+      json: {
+        id: 'new',
+        verdict: 'accepted',
+        createdAt: '2026-11-25T00:00:00.000Z',
+        passedCases: 4,
+        totalCases: 4,
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'Executar código' }).click();
+  await expect(result).toContainText('Aceito');
+  await page.getByLabel('Editor de código').fill('int main() { return 1; }');
+  await expect(result).toHaveCount(0);
 });
 
 test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e restaura', async ({
@@ -412,8 +459,12 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
     await nav(page, 'Aulas e desafios');
   };
   const judged: Record<string, unknown>[] = [];
+  let finishValidation: (() => void) | undefined;
   await page.route('**/api/judge/submit', async (route) => {
     judged.push(route.request().postDataJSON() as Record<string, unknown>);
+    await new Promise<void>((resolve) => {
+      finishValidation = resolve;
+    });
     await route.fulfill({
       json: {
         id: 'ref',
@@ -451,6 +502,11 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
   await expect(publish).toBeDisabled();
   await validation.getByLabel('Solução de referência').fill('print(2 * int(input()))');
   await validation.getByRole('button', { name: 'Rodar nos casos de teste' }).click();
+  await expect.poll(() => Boolean(finishValidation)).toBe(true);
+  await expect(validation.getByLabel('Solução de referência')).toBeDisabled();
+  await expect(validation.getByLabel('Linguagem da solução')).toBeDisabled();
+  await expect(publish).toBeDisabled();
+  finishValidation!();
   await expect(validation.getByRole('status', { name: 'Resultado da validação' })).toContainText(
     'Casos: 2/2',
   );
@@ -462,6 +518,14 @@ test('professor cria rascunho com caso oculto, valida, publica, edita, arquiva e
       { stdin: '21', expectedOutput: '42' },
     ],
   });
+  // A new validation must not reuse the previous accepted result while it runs.
+  finishValidation = undefined;
+  await validation.getByRole('button', { name: 'Rodar nos casos de teste' }).click();
+  await expect.poll(() => Boolean(finishValidation)).toBe(true);
+  await expect(publish).toBeDisabled();
+  await expect(validation.getByRole('status', { name: 'Resultado da validação' })).toHaveCount(0);
+  finishValidation!();
+  await expect(publish).toBeEnabled();
   await publish.click();
   await expect(draft).toContainText('Publicada');
 
@@ -658,7 +722,7 @@ test('professor monta aula completa, aluno estuda e professor edita e exclui', a
   await editor
     .getByLabel('Conteúdo da aula')
     .fill(
-      '## Ideia central\nLeia `a` e `b`.\n\n- some os dois\n- imprima\n```python\nprint(a + b)\n```',
+      '## Ideia central\nLeia `a` e `b`.\n\n- some os dois\n- imprima\n![Grupos completos e sobra](/lessons/divisao.svg)\n| Entrada | Saída |\n| --- | --- |\n| 60 | 1 0 |\n:::resposta Conferir a soma\nSome 2 e 3 para obter 5.\n:::\n```python\nprint(a + b)\n```',
     );
   await editor.getByLabel('Exemplo de código (opcional)').fill('a, b = map(int, input().split())');
   await editor.getByRole('checkbox', { name: 'O primeiro de muitos' }).check();
@@ -682,6 +746,13 @@ test('professor monta aula completa, aluno estuda e professor edita e exclui', a
   await expect(main.getByRole('listitem').filter({ hasText: 'Explicar o caso 0 0' })).toBeVisible();
   await expect(main.locator('code').filter({ hasText: /^a$/ })).toBeVisible();
   await expect(main.locator('pre')).toHaveCount(2);
+  const illustration = main.getByRole('img', { name: 'Grupos completos e sobra', exact: true });
+  await illustration.scrollIntoViewIfNeeded();
+  await expect(illustration).toBeVisible();
+  await expect(illustration).toHaveJSProperty('naturalWidth', 720);
+  await expect(main.getByRole('cell', { name: '1 0', exact: true })).toBeVisible();
+  await main.getByText('Conferir a soma', { exact: true }).click();
+  await expect(main.getByText('Some 2 e 3 para obter 5.')).toBeVisible();
   await expect(page.getByRole('link', { name: /Slides da aula/ })).toHaveAttribute(
     'href',
     'https://example.org/slides',

@@ -66,6 +66,7 @@ export function parseDemoState(value: unknown, now: number): DemoState | null {
       ...value,
       lessons: Array.isArray(value.lessons) ? value.lessons : [],
       problemLists: Array.isArray(value.problemLists) ? value.problemLists : [],
+      labExperiments: Array.isArray(value.labExperiments) ? value.labExperiments : [],
     } as DemoState;
   if (
     value.version === 1 &&

@@ -1,4 +1,5 @@
 import type { HintOrdinal } from '../lib/types';
+import { validateLabInput, type LabExperiment } from '../lib/labExperiments';
 import {
   RepositoryError,
   type ActivityRow,
@@ -37,6 +38,9 @@ type RpcName =
   | 'review_progress'
   | 'rotate_invite'
   | 'list_lessons'
+  | 'list_lab_experiments'
+  | 'save_lab_experiment'
+  | 'delete_lab_experiment'
   | 'publish_lesson'
   | 'save_lesson'
   | 'delete_lesson'
@@ -70,6 +74,7 @@ const KNOWN_CODES: RepositoryErrorCode[] = [
   'invalid_problem',
   'invalid_problem_list',
   'invalid_lesson',
+  'invalid_lab',
   'invalid_evidence',
   'report_required',
   'invalid_review',
@@ -145,6 +150,30 @@ function parseLesson(value: unknown, index: number): Lesson {
     problemIds: stringArray(value.problemIds, `${field}.problemIds`),
     materials,
   };
+}
+
+function parseLabExperiment(value: unknown): LabExperiment {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    !value.id ||
+    [
+      'classroomId',
+      'moduleId',
+      'title',
+      'algorithmId',
+      'summary',
+      'predictionPrompt',
+      'explanationPrompt',
+    ].some((key) => typeof value[key] !== 'string') ||
+    (value.problemId !== undefined && typeof value.problemId !== 'string') ||
+    (value.target !== undefined && typeof value.target !== 'number') ||
+    !Array.isArray(value.values) ||
+    validateLabInput(value as unknown as LabExperiment)
+  ) {
+    throw new Error('Resposta inválida do backend em list_lab_experiments.');
+  }
+  return value as unknown as LabExperiment;
 }
 function parseProblemList(value: unknown, index: number): ProblemList {
   const field = `problemLists[${index}]`;
@@ -385,6 +414,22 @@ export function createSupabaseRepository(client: SupabaseRpcClient): ClassCodeRe
       if (error) throw toRepositoryError(error);
       if (!Array.isArray(data)) throw new Error('Resposta inválida do backend em list_lessons.');
       return data.map(parseLesson);
+    },
+    async listLabExperiments() {
+      const { data, error } = await client.rpc('list_lab_experiments');
+      if (error) throw toRepositoryError(error);
+      if (!Array.isArray(data))
+        throw new Error('Resposta inválida do backend em list_lab_experiments.');
+      return data.map(parseLabExperiment);
+    },
+    async saveLabExperiment(input) {
+      const { data, error } = await client.rpc('save_lab_experiment', { payload: input });
+      if (error) throw toRepositoryError(error);
+      return parseString(data, 'save_lab_experiment');
+    },
+    async deleteLabExperiment(id) {
+      const { error } = await client.rpc('delete_lab_experiment', { lid: id });
+      if (error) throw toRepositoryError(error);
     },
     async publishLesson(lesson) {
       const { data, error } = await client.rpc('publish_lesson', {

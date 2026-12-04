@@ -62,6 +62,8 @@ import CreateClassModal from './modals/CreateClassModal';
 import LessonEditorModal from './modals/LessonEditorModal';
 import LessonPage from './pages/LessonPage';
 import { visualLabs } from './lib/visualLabs';
+import { type LabExperiment, type LabExperimentInput } from './lib/labExperiments';
+import LabEditorModal from './modals/LabEditorModal';
 import HelpModal from './modals/HelpModal';
 import JoinClassModal from './modals/JoinClassModal';
 import ProblemListModal from './modals/ProblemListModal';
@@ -77,6 +79,7 @@ type ModalName =
   | 'create-problem'
   | 'create-lesson'
   | 'create-list'
+  | 'create-lab'
   | 'help'
   | 'report';
 
@@ -98,11 +101,18 @@ export default function App() {
   >([]);
   const [remoteProblems, setRemoteProblems] = useState<ProblemSummary[]>([]);
   const [remoteLessons, setRemoteLessons] = useState<Lesson[]>([]);
+  const [remoteLabExperiments, setRemoteLabExperiments] = useState<LabExperiment[]>([]);
+  const [editingLab, setEditingLab] = useState<LabExperiment | null>(null);
+  const [deletingLab, setDeletingLab] = useState<LabExperiment | null>(null);
   const [remoteProblemLists, setRemoteProblemLists] = useState<ProblemList[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(dataMode === 'remote');
   const [activity, setActivity] = useState<ActivityRow[] | null>(null);
   const [requestedPage, setRequestedPage] = useState<Page>(readPage);
   const [requestedProblemId, setRequestedProblemId] = useState(problemIdFromHash);
+  const [contentReturn, setContentReturn] = useState<{
+    page: 'classes' | 'teacher-content';
+    id: string;
+  } | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [deletingLesson, setDeletingLesson] = useState<Lesson | null>(null);
   const [modal, setModal] = useState<ModalName | null>(null);
@@ -121,17 +131,25 @@ export default function App() {
   const [rotating, setRotating] = useState<Classroom | null>(null);
   const fail = (error: unknown) => setNotice(describeError(error));
   const sessionUserId = session?.user.id;
-  const refreshRemote = useCallback(async (background = false) => {
-    if (dataMode !== 'remote' || !sessionUserId || remoteUser.current !== sessionUserId) return;
-    if (background && remoteRefreshing.current) return;
-    const request = ++remoteRequest.current;
-    const isCurrent = () =>
-      remoteRequest.current === request && remoteUser.current === sessionUserId;
-    remoteRefreshing.current = true;
-    if (!background) setRemoteLoading(true);
-    try {
-      const [nextProfile, nextClasses, nextProblems, nextActivity, lessonResult, listResult] =
-        await Promise.all([
+  const refreshRemote = useCallback(
+    async (background = false) => {
+      if (dataMode !== 'remote' || !sessionUserId || remoteUser.current !== sessionUserId) return;
+      if (background && remoteRefreshing.current) return;
+      const request = ++remoteRequest.current;
+      const isCurrent = () =>
+        remoteRequest.current === request && remoteUser.current === sessionUserId;
+      remoteRefreshing.current = true;
+      if (!background) setRemoteLoading(true);
+      try {
+        const [
+          nextProfile,
+          nextClasses,
+          nextProblems,
+          nextActivity,
+          lessonResult,
+          listResult,
+          labResult,
+        ] = await Promise.all([
           repository.getProfile(),
           repository.listClassrooms(),
           repository.listProblems(),
@@ -144,25 +162,33 @@ export default function App() {
             (lists) => ({ lists }),
             (error: unknown) => ({ error }),
           ),
+          repository.listLabExperiments().then(
+            (labs) => ({ labs }),
+            (error: unknown) => ({ error }),
+          ),
         ]);
-      if (!isCurrent()) return;
-      setProfile(nextProfile);
-      setRemoteClasses(nextClasses);
-      setRemoteProblems(nextProblems);
-      setActivity(nextActivity);
-      if ('lessons' in lessonResult) setRemoteLessons(lessonResult.lessons);
-      else if (!background) fail(lessonResult.error);
-      if ('lists' in listResult) setRemoteProblemLists(listResult.lists);
-      else if (!background) fail(listResult.error);
-    } catch (error) {
-      if (isCurrent() && !background) fail(error);
-    } finally {
-      if (isCurrent()) {
-        remoteRefreshing.current = false;
-        setRemoteLoading(false);
+        if (!isCurrent()) return;
+        setProfile(nextProfile);
+        setRemoteClasses(nextClasses);
+        setRemoteProblems(nextProblems);
+        setActivity(nextActivity);
+        if ('lessons' in lessonResult) setRemoteLessons(lessonResult.lessons);
+        else if (!background) fail(lessonResult.error);
+        if ('lists' in listResult) setRemoteProblemLists(listResult.lists);
+        else if (!background) fail(listResult.error);
+        if ('labs' in labResult) setRemoteLabExperiments(labResult.labs);
+        else if (!background) fail(labResult.error);
+      } catch (error) {
+        if (isCurrent() && !background) fail(error);
+      } finally {
+        if (isCurrent()) {
+          remoteRefreshing.current = false;
+          setRemoteLoading(false);
+        }
       }
-    }
-  }, [sessionUserId]);
+    },
+    [sessionUserId],
+  );
   const setPasswordRecovery = useCallback((userId: string | undefined) => {
     window.history.replaceState({ ...window.history.state, recoveryUserId: userId }, '');
     setRecoveryUserId(userId);
@@ -182,8 +208,12 @@ export default function App() {
         setRemoteClasses([]);
         setRemoteProblems([]);
         setRemoteLessons([]);
+        setRemoteLabExperiments([]);
+        setEditingLab(null);
+        setDeletingLab(null);
         setRemoteProblemLists([]);
         setActivity(null);
+        setContentReturn(null);
         setModal(null);
         setTopic(null);
         setEditingLesson(null);
@@ -221,7 +251,8 @@ export default function App() {
     const refreshVisiblePage = () => {
       if (document.visibilityState === 'visible') void refreshRemote(true);
     };
-    const livePage = page === 'classes' || page === 'problem' || page === 'teacher';
+    const livePage =
+      page === 'classes' || page === 'problem' || page === 'teacher' || page === 'visuals';
     const timer = livePage ? window.setInterval(refreshVisiblePage, 15_000) : undefined;
     window.addEventListener('focus', refreshVisiblePage);
     document.addEventListener('visibilitychange', refreshVisiblePage);
@@ -252,11 +283,33 @@ export default function App() {
   const ownedProblems = (dataMode === 'remote' ? allProblems : state.customProblems).filter(
     (problem) => problem.authorClassId && ownedClassIds.has(problem.authorClassId),
   );
+  const selectedClassId =
+    page === 'classes' || page === 'teacher-content' ? requestedProblemId : undefined;
+  const selectedOwnedClass = ownedClasses.find((c) => c.id === selectedClassId);
+  // Creation inside a classroom defaults to that classroom; edits keep their existing class.
+  const creationClasses = selectedOwnedClass
+    ? [selectedOwnedClass, ...ownedClasses.filter((c) => c.id !== selectedOwnedClass.id)]
+    : ownedClasses;
+  const returnClass =
+    contentReturn && myClasses.some((c) => c.id === contentReturn.id) ? contentReturn : null;
   const activeLesson =
     requestedPage === 'lesson'
       ? lessons.find((lesson) => lesson.id === requestedProblemId)
       : undefined;
-  const labOptions = visualLabs.map((lab) => ({ id: lab.id, title: lab.title }));
+  const labExperiments =
+    dataMode === 'remote'
+      ? remoteLabExperiments
+      : (state.labExperiments ?? []).filter(
+          (l) => teacher || state.joinedClassIds.includes(l.classroomId),
+        );
+  const labOptions = [
+    ...visualLabs.map((lab) => ({ id: lab.id, title: lab.title })),
+    ...labExperiments.map((lab) => ({
+      id: lab.id,
+      title: lab.title,
+      classroomId: lab.classroomId,
+    })),
+  ];
   const activityByProblem = useMemo(
     () => Object.fromEntries((activity ?? []).map((row) => [row.problemId, row])),
     [activity],
@@ -323,7 +376,10 @@ export default function App() {
     [activity, state.startedAt, state.hintViews, state.reports, state.name, state.joinedClassIds],
   );
   function navigate(p: Page, problemId?: string) {
-    const hash = (p === 'problem' || p === 'lesson') && problemId ? `${p}/${problemId}` : p;
+    const hash =
+      ['problem', 'lesson', 'classes', 'teacher-content', 'visuals'].includes(p) && problemId
+        ? `${p}/${problemId}`
+        : p;
     if (location.hash.slice(1) !== hash) location.hash = hash;
     setRequestedPage(p);
     setRequestedProblemId(problemId);
@@ -331,17 +387,28 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
   function openProblem(p: ProblemSummary) {
+    rememberClassroom();
     setTopic(null);
     setVisualContextProblemId(p.id);
     setProblemTab('statement');
     navigate('problem', p.id);
   }
   function openLesson(lesson: Lesson) {
+    rememberClassroom();
     navigate('lesson', lesson.id);
+  }
+  function rememberClassroom() {
+    if (
+      (page === 'classes' || page === 'teacher-content') &&
+      selectedClassId &&
+      myClasses.some((c) => c.id === selectedClassId)
+    ) {
+      setContentReturn({ page, id: selectedClassId });
+    } else if (page !== 'lesson') setContentReturn(null);
   }
   function openLab(labId: string) {
     setVisualContextLabId(labId);
-    navigate('visuals');
+    navigate('visuals', labId);
   }
   async function saveLesson(input: LessonInput): Promise<string | null> {
     try {
@@ -351,7 +418,7 @@ export default function App() {
       setModal(null);
       setEditingLesson(null);
       if (input.id) navigate('lesson', id);
-      else navigate('teacher-content');
+      else navigate('teacher-content', selectedOwnedClass?.id);
       announce(input.id ? 'Aula atualizada.' : 'Aula publicada para a turma.');
       return null;
     } catch (error) {
@@ -369,7 +436,7 @@ export default function App() {
       if (dataMode === 'remote' && remoteUser.current !== sessionUserId) return null;
       setModal(null);
       setEditing(null);
-      navigate('teacher-content');
+      navigate('teacher-content', selectedOwnedClass?.id);
       if (next === 'validate') setValidating({ id, title: input.title });
       else
         announce(
@@ -611,7 +678,16 @@ export default function App() {
             <LabPage
               onOpenProblem={openProblem}
               contextProblemId={visualContextProblemId}
-              contextLabId={visualContextLabId}
+              contextLabId={requestedProblemId ?? visualContextLabId}
+              experiments={labExperiments}
+              classes={myClasses}
+              problems={all}
+              teacher={teacher}
+              reflectionScope={sessionUserId ?? 'demo'}
+              onCreate={() => setModal('create-lab')}
+              onEdit={setEditingLab}
+              onDelete={setDeletingLab}
+              onSelectLab={openLab}
             />
           )}
           {page === 'classes' && (
@@ -628,6 +704,12 @@ export default function App() {
               onAnnounce={announce}
               onRotateInvite={teacher ? setRotating : undefined}
               remote={dataMode === 'remote'}
+              selectedClassroomId={selectedClassId}
+              onOpenClass={(classroom) => navigate('classes', classroom.id)}
+              onBack={() => navigate('classes')}
+              onManageContent={(classroom) => navigate('teacher-content', classroom.id)}
+              labExperiments={labExperiments}
+              onOpenLab={openLab}
             />
           )}
           {teacherArea && !teacher && (
@@ -670,6 +752,9 @@ export default function App() {
               lessons={publishedLessons}
               problemLists={ownedProblemLists}
               problems={ownedProblems}
+              selectedClassroomId={selectedClassId}
+              onSelectClassroom={(id) => navigate('teacher-content', id)}
+              onOpenClassroom={(id) => navigate('classes', id)}
               onCreateLesson={() => setModal('create-lesson')}
               onCreateList={() => setModal('create-list')}
               onCreateProblem={() => setModal('create-problem')}
@@ -689,10 +774,18 @@ export default function App() {
               onExport={() =>
                 downloadJson(
                   {
-                    classes: ownedClasses,
-                    problems: ownedProblems,
-                    lessons: publishedLessons,
-                    problemLists: ownedProblemLists,
+                    classes: selectedClassId
+                      ? ownedClasses.filter((c) => c.id === selectedClassId)
+                      : ownedClasses,
+                    problems: selectedClassId
+                      ? ownedProblems.filter((p) => p.authorClassId === selectedClassId)
+                      : ownedProblems,
+                    lessons: selectedClassId
+                      ? publishedLessons.filter((l) => l.classroomId === selectedClassId)
+                      : publishedLessons,
+                    problemLists: selectedClassId
+                      ? ownedProblemLists.filter((l) => l.classroomId === selectedClassId)
+                      : ownedProblemLists,
                   },
                   'classcode-conteudo.json',
                 )
@@ -709,7 +802,12 @@ export default function App() {
               started={(activity ?? []).map((row) => row.problemId)}
               labTitle={labOptions.find((lab) => lab.id === activeLesson.labId)?.title}
               canEdit={teacher && ownedClassIds.has(activeLesson.classroomId)}
-              onBack={() => navigate(teacher ? 'teacher-content' : 'classes')}
+              onBack={() =>
+                returnClass
+                  ? navigate(returnClass.page, returnClass.id)
+                  : navigate(teacher ? 'teacher-content' : 'classes')
+              }
+              backLabel={returnClass ? 'Voltar à turma' : undefined}
               onOpenProblem={openProblem}
               onOpenLab={openLab}
               onEdit={() => setEditingLesson(activeLesson)}
@@ -753,7 +851,9 @@ export default function App() {
                   const text = await repository.revealHint(activeProblem.id, ordinal);
                   if (
                     dataMode === 'remote' &&
-                    !activityByProblem[activeProblem.id]?.hintViews.some((v) => v.ordinal === ordinal)
+                    !activityByProblem[activeProblem.id]?.hintViews.some(
+                      (v) => v.ordinal === ordinal,
+                    )
                   ) {
                     void refreshRemote();
                   }
@@ -764,7 +864,10 @@ export default function App() {
                 }
               }}
               onReport={() => setModal('report')}
-              onBack={() => navigate('problems')}
+              onBack={() =>
+                returnClass ? navigate(returnClass.page, returnClass.id) : navigate('problems')
+              }
+              backLabel={returnClass ? 'Voltar à turma' : undefined}
               onOpenLab={() => {
                 setVisualContextProblemId(activeProblem.id);
                 setVisualContextLabId(null);
@@ -801,6 +904,7 @@ export default function App() {
           name={state.name}
           role={state.role}
           onSubmit={(name: string, role: Role) => {
+            setContentReturn(null);
             // The perspective switch exists only in the demo; CC-02 replaces it with login.
             demoStore.update((s) => ({ ...s, name, role }));
             setModal(null);
@@ -869,7 +973,10 @@ export default function App() {
           onClose={() => setModal(null)}
         />
       )}
-      {(modal === 'create-lesson' || modal === 'create-problem' || modal === 'create-list') &&
+      {(modal === 'create-lesson' ||
+        modal === 'create-problem' ||
+        modal === 'create-list' ||
+        modal === 'create-lab') &&
         teacher &&
         !ownedClasses.length && (
           <Modal title="Publique para uma turma" onClose={() => setModal(null)}>
@@ -881,9 +988,60 @@ export default function App() {
             </div>
           </Modal>
         )}
+      {((modal === 'create-lab' && ownedClasses.length > 0) || editingLab) && teacher && (
+        <LabEditorModal
+          classes={creationClasses}
+          problems={dataMode === 'remote' ? ownedProblems : allProblems}
+          initial={editingLab ?? undefined}
+          onClose={() => {
+            setModal(null);
+            setEditingLab(null);
+          }}
+          onSave={async (input: LabExperimentInput) => {
+            try {
+              const id = await repository.saveLabExperiment(input);
+              if (dataMode === 'remote') await refreshRemote();
+              if (dataMode === 'remote' && remoteUser.current !== sessionUserId) return null;
+              setModal(null);
+              setEditingLab(null);
+              openLab(id);
+              announce(
+                input.id ? 'Laboratório atualizado.' : 'Laboratório publicado para a turma.',
+              );
+              return null;
+            } catch (error) {
+              return describeError(error);
+            }
+          }}
+        />
+      )}
+      {deletingLab && teacher && (
+        <ConfirmModal
+          title="Excluir laboratório?"
+          confirmLabel="Excluir laboratório"
+          onClose={() => setDeletingLab(null)}
+          onConfirm={async () => {
+            try {
+              await repository.deleteLabExperiment(deletingLab.id);
+              if (dataMode === 'remote') await refreshRemote();
+              setVisualContextLabId(null);
+              navigate('visuals');
+              announce('Laboratório excluído.');
+            } catch (error) {
+              fail(error);
+            }
+            setDeletingLab(null);
+          }}
+        >
+          <p>
+            O laboratório <strong>{deletingLab.title}</strong> deixa de aparecer para a turma e é
+            retirado das aulas associadas. Os desafios continuam disponíveis.
+          </p>
+        </ConfirmModal>
+      )}
       {((modal === 'create-lesson' && ownedClasses.length > 0) || editingLesson) && teacher && (
         <LessonEditorModal
-          classes={ownedClasses}
+          classes={editingLesson ? ownedClasses : creationClasses}
           problems={dataMode === 'remote' ? ownedProblems : allProblems}
           labs={labOptions}
           initial={editingLesson ?? undefined}
@@ -920,7 +1078,7 @@ export default function App() {
       )}
       {(modal === 'create-list' || editingList) && teacher && ownedClasses.length > 0 && (
         <ProblemListModal
-          classes={ownedClasses}
+          classes={editingList ? ownedClasses : creationClasses}
           problems={dataMode === 'remote' ? ownedProblems : allProblems}
           initial={editingList ?? undefined}
           onClose={() => {
@@ -934,7 +1092,7 @@ export default function App() {
               if (dataMode === 'remote' && remoteUser.current !== sessionUserId) return null;
               setModal(null);
               setEditingList(null);
-              navigate('teacher-content');
+              navigate('teacher-content', selectedOwnedClass?.id);
               announce(list.id ? 'Lista atualizada.' : 'Lista de exercícios criada.');
               return null;
             } catch (error) {
@@ -946,7 +1104,7 @@ export default function App() {
       {modal === 'create-problem' && teacher && ownedClasses.length > 0 && (
         <Modal title="Um desafio com propósito" onClose={() => setModal(null)} wide>
           <ProblemEditor
-            classes={ownedClasses}
+            classes={creationClasses}
             remote={dataMode === 'remote'}
             onSave={saveProblem}
           />

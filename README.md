@@ -32,6 +32,10 @@ As questões autorais são conteúdo do projeto. Problemas externos são referen
 
 ## Rodar em desenvolvimento
 
+O relatório acadêmico e seus arquivos de elaboração estão em [docs/relatorio](docs/relatorio/RELATORIO.md), com a [versão editável em Word](output/documents/Relatorio_ClassCode.docx). O documento registra a versão avaliada em novembro; as evoluções posteriores ficam em [PASSAGEM.md](docs/PASSAGEM.md).
+
+Para o ambiente completo local em Docker (contas, banco, aulas, listas e judge autenticado), consulte [AMBIENTE-LOCAL.md](docs/AMBIENTE-LOCAL.md). Com o Docker aberto, execute `npm ci` e `npm run local:up`. A aplicação abre em http://127.0.0.1:5173; o banco usa volumes persistentes.
+
 Node.js **24 LTS recomendado** (mínimo 22.12) e npm.
 
 ```bash
@@ -42,6 +46,8 @@ npm run dev
 ```
 
 Abra o endereço mostrado pelo Vite, normalmente `http://127.0.0.1:5173`. A demonstração usa `localStorage`; turmas criadas em outro navegador ou dispositivo não aparecem aqui. Uma única identidade e um único conjunto de dados são compartilhados entre as perspectivas locais.
+
+Para apresentar com a execução de código, use `npm run apresentacao` e abra `http://127.0.0.1:4173`. Mantenha esse servidor aberto e a conexão com a internet. Em outro terminal, `npm run test:judge:live` confere as três linguagens e os retornos de erro no serviço real. O site estático do GitHub Pages continua sem servidor de execução; detalhes em [JUDGE-API.md](docs/JUDGE-API.md#apresentação-de-25112026).
 
 ### Rodar com Supabase
 

@@ -13,11 +13,25 @@ import { problems } from '../lib/catalog';
 import { CATALOG_TEST_CASES, demoJudgeCases } from './demoJudgeCases';
 import seed from '../../supabase/seed.sql?raw';
 
+const encode = (text: string) =>
+  btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCharCode(byte)).join(''));
 const judge0Response = (body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  });
+  new Response(
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(body).map(([key, value]) => [
+          key,
+          ['stdout', 'stderr', 'compile_output'].includes(key) && typeof value === 'string'
+            ? encode(value)
+            : value,
+        ]),
+      ),
+    ),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    },
+  );
 const valid = {
   problemId: 'sum',
   language: 'python',
@@ -73,7 +87,7 @@ describe('execução no Judge0', () => {
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       calls.push(body);
       return judge0Response({
-        stdout: body.expected_output,
+        stdout: atob(String(body.expected_output)),
         time: '0.024',
         memory: 4096,
         status: { id: 3 },
@@ -87,8 +101,8 @@ describe('execução no Judge0', () => {
     expect(calls).toHaveLength(4);
     expect(calls[0]).toMatchObject({
       language_id: JUDGE0_LANGUAGE_IDS.python,
-      stdin: '12 8\n',
-      expected_output: '20\n',
+      stdin: btoa('12 8\n'),
+      expected_output: btoa('20\n'),
     });
     expect(result).toMatchObject({
       id: 's1',
@@ -106,15 +120,20 @@ describe('execução no Judge0', () => {
     const fetchFn = vi.fn(async () =>
       ++call === 1
         ? judge0Response({ stdout: '20\n', status: { id: 3 } })
-        : judge0Response({ stdout: 'saida-secreta\n', status: { id: 4 } }),
+        : judge0Response({
+            stdout: 'saida-secreta\n',
+            stderr: 'entrada-secreta',
+            status: { id: 11 },
+          }),
     ) as unknown as typeof fetch;
     const result = await runJudge0(
       { id: 's2', language: 'cpp', sourceCode: 'int main(){}' },
       CATALOG_TEST_CASES.sum,
       { fetchFn },
     );
-    expect(result).toMatchObject({ verdict: 'wrong_answer', passedCases: 1, stdout: '20\n' });
+    expect(result).toMatchObject({ verdict: 'runtime_error', passedCases: 1, stdout: '20\n' });
     expect(JSON.stringify(result)).not.toContain('saida-secreta');
+    expect(JSON.stringify(result)).not.toContain('entrada-secreta');
   });
 
   it('consulta pelo token quando o Judge0 enfileira', async () => {
@@ -130,6 +149,106 @@ describe('execução no Judge0', () => {
     );
     expect(result).toMatchObject({ verdict: 'accepted', passedCases: 1 });
   });
+
+  it('acompanha resposta só com token e mantém o token entre consultas', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(judge0Response({ token: 'token-only' }))
+      .mockResolvedValueOnce(judge0Response({ status: { id: 2 } }))
+      .mockResolvedValueOnce(judge0Response({ status: { id: 3 }, stdout: '42\n' }));
+    const result = await runJudge0(
+      { id: 'async', language: 'python', sourceCode: 'print(42)' },
+      [{ stdin: '', expectedOutput: '42', isExample: true }],
+      { fetchFn, pollIntervalMs: 1 },
+    );
+    expect(result).toMatchObject({ verdict: 'accepted', passedCases: 1, stdout: '42\n' });
+    expect(fetchFn.mock.calls[0][0]).toContain('wait=false');
+    expect(fetchFn.mock.calls.slice(1).map(([url]) => url)).toEqual([
+      'https://ce.judge0.com/submissions/token-only?base64_encoded=true',
+      'https://ce.judge0.com/submissions/token-only?base64_encoded=true',
+    ]);
+  });
+
+  it('encerra fila demorada sem apresentar um veredito inconclusivo como final', async () => {
+    const result = await runJudge0(
+      { id: 'queue', language: 'python', sourceCode: 'print(42)' },
+      [{ stdin: '', expectedOutput: '42' }],
+      {
+        fetchFn: vi.fn(async () => judge0Response({ token: 't', status: { id: 1 } })),
+        pollIntervalMs: 1,
+        executionTimeoutMs: 20,
+      },
+    );
+    expect(result.verdict).toBe('internal_error');
+    expect(result.stderr).toContain('não indica erro na sua solução');
+  });
+
+  it('interrompe conexão sem resposta e informa falha do serviço', async () => {
+    let signal: AbortSignal | undefined;
+    const result = await runJudge0(
+      { id: 'timeout', language: 'python', sourceCode: 'print(42)' },
+      [{ stdin: '', expectedOutput: '42' }],
+      {
+        fetchFn: vi.fn((_url, init) => {
+          signal = init?.signal ?? undefined;
+          return new Promise<Response>(() => {});
+        }),
+        requestTimeoutMs: 10,
+      },
+    );
+    expect(signal?.aborted).toBe(true);
+    expect(result).toMatchObject({ verdict: 'internal_error', passedCases: 0 });
+    expect(result.stderr).toContain('demorou demais');
+  });
+
+  it('preserva acentos no código e interpreta diagnóstico com bytes inválidos em UTF-8', async () => {
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            status: { id: 6 },
+            compile_output: btoa('main.cpp: erro ' + String.fromCharCode(0xfe)),
+          }),
+        ),
+    );
+    const sourceCode = '// solução com acentuação\nint main( {';
+    const result = await runJudge0(
+      { id: 'compile', language: 'cpp', sourceCode },
+      [{ stdin: '', expectedOutput: '42', isExample: true }],
+      { fetchFn },
+    );
+    const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    const sent = JSON.parse(String(init.body));
+    expect(sent.source_code).toBe(encode(sourceCode));
+    expect(result).toMatchObject({ verdict: 'compile_error', compileOutput: 'main.cpp: erro �' });
+  });
+
+  it.each([429, 503])('explica indisponibilidade durante a consulta (%s)', async (status) => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(judge0Response({ token: 't' }))
+      .mockResolvedValueOnce(new Response('{}', { status }));
+    const result = await runJudge0(
+      { id: 'busy', language: 'python', sourceCode: 'print(42)' },
+      [{ stdin: '', expectedOutput: '42' }],
+      { fetchFn, pollIntervalMs: 1 },
+    );
+    expect(result.verdict).toBe('internal_error');
+    expect(result.stderr).toContain('ocupado');
+  });
+
+  it.each([null, {}, { status: { id: 99 } }, { status: { id: 1 } }])(
+    'rejeita resposta inválida sem falhar fora do tratador: %j',
+    async (body) => {
+      const result = await runJudge0(
+        { id: 'invalid', language: 'python', sourceCode: 'print(42)' },
+        [{ stdin: '', expectedOutput: '42' }],
+        { fetchFn: vi.fn(async () => new Response(JSON.stringify(body))) },
+      );
+      expect(result.verdict).toBe('internal_error');
+      expect(result.stderr).toContain('resposta inválida');
+    },
+  );
 
   it('mapeia os status do Judge0', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 11, 13].map((id) => mapJudge0Status(id))).toEqual([
@@ -213,5 +332,23 @@ describe('tratamento da requisição', () => {
       CATALOG_TEST_CASES.sum,
       undefined,
     );
+  });
+
+  it('responde JSON quando a autenticação ou execução perde a conexão', async () => {
+    const authenticate = async () => {
+      throw new Error('segredo do servidor');
+    };
+    expect(
+      await handleJudgeRequest(valid, 'Bearer t', {
+        authenticate,
+        loadCases: async () => CATALOG_TEST_CASES.sum,
+      }),
+    ).toEqual({ status: 503, body: { error: 'authentication_unavailable' } });
+    expect(
+      await handleJudgeRequest(valid, null, {
+        loadCases: async () => CATALOG_TEST_CASES.sum,
+        run: authenticate,
+      }),
+    ).toEqual({ status: 502, body: { error: 'execution_unavailable' } });
   });
 });

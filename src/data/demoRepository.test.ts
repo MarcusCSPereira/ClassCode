@@ -76,6 +76,57 @@ describe('repositório da demonstração', () => {
     repo = createDemoRepository(store, { now: () => now });
   });
 
+  it('professor publica laboratório, aluno só vê após matrícula e exclusão desassocia a aula', async () => {
+    store.update((s) => ({ ...s, role: 'teacher' }));
+    const { id: cid } = await repo.createClassroom('Turma laboratório', '2026.2');
+    const input = {
+      classroomId: cid,
+      title: 'Busca com repetidos',
+      algorithmId: 'linear' as const,
+      moduleId: 'arrays',
+      values: [4, 2, 4],
+      target: 4,
+      summary: 'Procure a primeira ocorrência.',
+      predictionPrompt: 'Qual índice?',
+      explanationPrompt: 'Por que parar?',
+    };
+    const id = await repo.saveLabExperiment(input);
+    await repo.saveLabExperiment({ ...input, id, title: 'Busca revisada' });
+    const lessonId = await repo.saveLesson({
+      classroomId: cid,
+      title: 'Aula com laboratório',
+      moduleId: 'arrays',
+      content: 'Observe a busca.',
+      labId: id,
+    });
+    await expect(
+      repo.saveLesson({
+        classroomId: 'demo-class',
+        title: 'Outra aula',
+        moduleId: 'arrays',
+        content: 'Observe.',
+        labId: id,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_lesson' });
+    await expect(
+      repo.saveLabExperiment({ ...input, id, classroomId: 'demo-class' }),
+    ).rejects.toMatchObject({ code: 'invalid_lab' });
+    await expect(repo.saveLabExperiment({ ...input, problemId: 'sum' })).rejects.toMatchObject({
+      code: 'invalid_lab',
+    });
+    store.update((s) => ({ ...s, role: 'student' }));
+    expect(await repo.listLabExperiments()).toEqual([]);
+    await expect(repo.saveLabExperiment(input)).rejects.toMatchObject({ code: 'teacher_required' });
+    await expect(repo.deleteLabExperiment(id)).rejects.toMatchObject({ code: 'teacher_required' });
+    const classroom = store.getSnapshot().classes.find((c) => c.id === cid)!;
+    await repo.joinClassroom(classroom.code);
+    expect((await repo.listLabExperiments())[0].title).toBe('Busca revisada');
+    store.update((s) => ({ ...s, role: 'teacher' }));
+    await repo.deleteLabExperiment(id);
+    expect((await repo.listLessons()).find((l) => l.id === lessonId)?.labId).toBeUndefined();
+    expect(await repo.listLabExperiments()).toEqual([]);
+  });
+
   it('lista desafios sem o texto das dicas', async () => {
     const list = await repo.listProblems();
     expect(list).toHaveLength(problems.length);

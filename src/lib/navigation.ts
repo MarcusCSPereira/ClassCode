@@ -23,7 +23,7 @@ export function readPage(): Page {
   const page = location.hash.slice(1).split('/')[0] as Page;
   return Object.hasOwn(pageNames, page) ? page : 'overview';
 }
-/** Id from `#problem/<id>` or `#lesson/<id>`; undefined on other pages. */
+/** Resource or classroom id after the page name; undefined on unfiltered pages. */
 export function problemIdFromHash(): string | undefined {
   return location.hash.split('/')[1];
 }

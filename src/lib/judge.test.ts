@@ -63,10 +63,11 @@ describe('judge no navegador', () => {
         sourceCode: 'int main(){}',
         idempotencyKey: 'k',
       });
-    await expect(respond(404)).rejects.toThrow('judge-submit foi publicada');
-    await expect(respond(405)).rejects.toThrow('judge-submit foi publicada');
+    await expect(respond(404)).rejects.toThrow('não está disponível nesta publicação');
+    await expect(respond(405)).rejects.toThrow('não está disponível nesta publicação');
     await expect(respond(403)).rejects.toThrow('não tem acesso');
-    await expect(respond(503)).rejects.toThrow('HTTP 503');
+    await expect(respond(503)).rejects.toThrow('indisponível no momento');
+    await expect(respond(429)).rejects.toThrow('Aguarde um pouco');
     const offline = createHttpJudgeGateway('/api/judge/submit', {
       fetchFn: (async () => {
         throw new TypeError('Failed to fetch');
@@ -75,6 +76,63 @@ describe('judge no navegador', () => {
     await expect(
       offline.submit({ problemId: 'x', language: 'java', sourceCode: 'x', idempotencyKey: 'k' }),
     ).rejects.toThrow('Verifique a conexão');
+  });
+
+  it.each([
+    {},
+    null,
+    { ...accepted, verdict: 'banana' },
+    { ...accepted, verdict: 'queued' },
+    { ...accepted, passedCases: 5 },
+    { ...accepted, stdout: {} },
+  ])('recusa respostas incompletas ou inválidas: %j', async (body) => {
+    const gateway = createHttpJudgeGateway('/api/judge/submit', {
+      fetchFn: vi.fn(async () => new Response(JSON.stringify(body))),
+    });
+    await expect(
+      gateway.submit({
+        problemId: 'sum',
+        language: 'python',
+        sourceCode: 'print(20)',
+        idempotencyKey: 'x',
+      }),
+    ).rejects.toThrow('resposta inválida');
+  });
+
+  it('traduz HTML recebido no lugar de JSON e encerra requisições sem resposta', async () => {
+    const request = {
+      problemId: 'sum',
+      language: 'python' as const,
+      sourceCode: 'print(20)',
+      idempotencyKey: 'x',
+    };
+    const html = createHttpJudgeGateway('/api/judge/submit', {
+      fetchFn: vi.fn(async () => new Response('<html>Site estático</html>')),
+    });
+    await expect(html.submit(request)).rejects.toThrow('resposta inválida');
+    let signal: AbortSignal | undefined;
+    const hanging = createHttpJudgeGateway('/api/judge/submit', {
+      fetchFn: vi.fn((_url, init) => {
+        signal = init?.signal ?? undefined;
+        return new Promise<Response>(() => {});
+      }),
+      timeoutMs: 10,
+    });
+    await expect(hanging.submit(request)).rejects.toThrow('demorou demais');
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('cancela o resultado quando o usuário troca o código ou a linguagem', async () => {
+    const gateway = createHttpJudgeGateway('/api/judge/submit', {
+      fetchFn: vi.fn(() => new Promise<Response>(() => {})),
+    });
+    const controller = new AbortController();
+    const pending = gateway.submit(
+      { problemId: 'sum', language: 'python', sourceCode: 'print(20)', idempotencyKey: 'x' },
+      controller.signal,
+    );
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('tem rótulo em português para cada veredito', () => {

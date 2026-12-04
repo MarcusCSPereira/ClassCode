@@ -59,7 +59,7 @@ export interface Lesson {
   classroomId: string;
   moduleId: string;
   title: string;
-  /** Plain text with light markup: `## subtítulo`, `- item`, `1. item` and ``` blocks. */
+  /** Light markup: headings, lists, code, images, tables and :::resposta (see lessonText.ts). */
   content: string;
   // Added in the Entrega 5 (CC-27); absent on lessons saved before it.
   /** Day of the class, `YYYY-MM-DD`. */
@@ -107,6 +107,7 @@ export interface DemoState {
   customProblems: Problem[];
   lessons: Lesson[];
   problemLists?: ProblemList[];
+  labExperiments?: import('./labExperiments').LabExperiment[];
   startedAt: Record<string, number>;
   drafts: Record<string, string>;
   hintViews: Record<string, HintView[]>;

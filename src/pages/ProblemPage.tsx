@@ -40,6 +40,7 @@ export default function ProblemPage({
   onReport,
   review,
   onBack,
+  backLabel,
   onOpenLab,
 }: {
   problem: ProblemSummary;
@@ -64,6 +65,7 @@ export default function ProblemPage({
   /** The teacher's review of this completion, shown to the student. */
   review?: ProgressReview;
   onBack: () => void;
+  backLabel?: string;
   onOpenLab: () => void;
 }) {
   const [now, setNow] = useState(Date.now());
@@ -74,6 +76,15 @@ export default function ProblemPage({
   // Tick only while something on screen still changes: the running clock or a locked hint.
   const ticking =
     clock.running || problem.hints.some((h) => remainingHintSeconds(h, startedAt, now) > 0);
+  const pendingSubmission = useRef<AbortController | null>(null);
+  useEffect(() => {
+    pendingSubmission.current?.abort();
+    pendingSubmission.current = null;
+    setSubmitting(false);
+    setSubmissionResult(null);
+    setSubmissionError(null);
+    return () => pendingSubmission.current?.abort();
+  }, [problem.id, language, draft]);
   useEffect(() => {
     if (!ticking) return;
     setNow(Date.now());
@@ -96,29 +107,40 @@ export default function ProblemPage({
 
   async function runJudge() {
     if (!judge) return;
+    pendingSubmission.current?.abort();
+    const controller = new AbortController();
+    pendingSubmission.current = controller;
     setSubmitting(true);
     setSubmissionError(null);
+    setSubmissionResult(null);
     try {
-      const result = await judge.submit({
-        problemId: problem.id,
-        language,
-        sourceCode: draft ?? starters[language],
-        idempotencyKey: crypto.randomUUID(),
-      });
-      setSubmissionResult(result);
+      const result = await judge.submit(
+        {
+          problemId: problem.id,
+          language,
+          sourceCode: draft ?? starters[language],
+          idempotencyKey: crypto.randomUUID(),
+        },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) setSubmissionResult(result);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setSubmissionError(
         error instanceof Error ? error.message : 'Falha ao executar código no Judge0.',
       );
     } finally {
-      setSubmitting(false);
+      if (pendingSubmission.current === controller) {
+        pendingSubmission.current = null;
+        setSubmitting(false);
+      }
     }
   }
 
   return (
     <>
       <button className="text-button back-button" onClick={onBack}>
-        <ArrowLeft size={16} /> Voltar aos desafios
+        <ArrowLeft size={16} /> {backLabel ?? 'Voltar aos desafios'}
       </button>
       <div className="problem-title">
         <div>

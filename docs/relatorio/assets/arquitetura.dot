@@ -1,0 +1,18 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", nodesep=0.25, ranksep=0.38, pad=0.18];
+  node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", color="#555555", fontname="Arial", fontsize=11, margin="0.18,0.12"];
+  edge [color="#555555", fontname="Arial", fontsize=9, arrowsize=0.7];
+  ui [label="Telas da aplicação\nprática, questões e acompanhamento"];
+  repo [label="Acesso aos registros\noperações de estudante e professor"];
+  demo [label="Demonstração\ndados no navegador"];
+  remote [label="Uso compartilhado\ncontas e permissões"];
+  db [label="Banco de dados\nturmas, questões e atividades"];
+  gateway [label="Pedido de execução\nendereço conforme a instalação"];
+  server [label="Servidor\nverificação de acesso e testes"];
+  judge [label="Serviço externo\nexecução do programa"];
+  ui -> repo; repo -> demo; repo -> remote; remote -> db;
+  ui -> gateway; gateway -> server; server -> judge;
+  server -> db [label="casos remotos",style=dashed];
+  {rank=same; repo; gateway;}
+  {rank=same; db; judge;}
+}

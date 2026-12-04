@@ -66,7 +66,7 @@ export const judge: JudgeGateway | null = !judgeEndpoint
 /** Problems created in the local demo exist only in this browser, so their cases go along. */
 function demoJudge(gateway: JudgeGateway): JudgeGateway {
   return {
-    submit(request) {
+    submit(request, signal) {
       const custom = demoStore.getSnapshot().customProblems.find((p) => p.id === request.problemId);
       return gateway.submit(
         custom
@@ -82,6 +82,7 @@ function demoJudge(gateway: JudgeGateway): JudgeGateway {
               ],
             }
           : request,
+        signal,
       );
     },
   };

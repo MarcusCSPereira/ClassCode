@@ -23,7 +23,7 @@ export default function LessonEditorModal({
   classes: Classroom[];
   /** The teacher's problems, drafts included; the list shows those of the chosen class. */
   problems: ProblemSummary[];
-  labs: { id: string; title: string }[];
+  labs: { id: string; title: string; classroomId?: string }[];
   initial?: Lesson;
   onSave: (lesson: LessonInput) => Promise<string | null>;
   onClose: () => void;
@@ -100,7 +100,16 @@ export default function LessonEditorModal({
             Turma
             <select
               value={classroomId}
-              onChange={(e) => setClassroomId(e.target.value)}
+              onChange={(e) => {
+                setClassroomId(e.target.value);
+                setLabId((id) =>
+                  labs.some(
+                    (l) => l.id === id && (!l.classroomId || l.classroomId === e.target.value),
+                  )
+                    ? id
+                    : '',
+                );
+              }}
               disabled={Boolean(initial)}
               required
             >
@@ -153,7 +162,11 @@ export default function LessonEditorModal({
           />
           <span className="field-hint">
             Use <code>## </code> para subtítulos, <code>- </code> para listas, <code>1. </code> para
-            passos e linhas com <code>```</code> para abrir e fechar blocos de código.
+            passos e linhas com <code>```</code> para abrir e fechar blocos de código. Para imagens,
+            use <code>![Descrição](https://endereco/imagem.png)</code>. Tabelas usam colunas
+            separadas por <code>|</code> e uma linha de separação com <code>---</code>. Use{' '}
+            <code>:::resposta Conferir resposta</code> e feche com <code>:::</code> para uma
+            resposta recolhível.
           </span>
         </label>
         <label>
@@ -200,11 +213,13 @@ export default function LessonEditorModal({
           Laboratório visual
           <select value={labId} onChange={(e) => setLabId(e.target.value)}>
             <option value="">Nenhum</option>
-            {labs.map((lab) => (
-              <option key={lab.id} value={lab.id}>
-                {lab.title}
-              </option>
-            ))}
+            {labs
+              .filter((lab) => !lab.classroomId || lab.classroomId === classroomId)
+              .map((lab) => (
+                <option key={lab.id} value={lab.id}>
+                  {lab.title}
+                </option>
+              ))}
           </select>
         </label>
         <fieldset className="lesson-materials">

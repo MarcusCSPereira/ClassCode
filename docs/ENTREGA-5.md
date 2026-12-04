@@ -27,7 +27,7 @@ Parte da `main` no commit `657c192`. Ela já traz a Entrega 4 (PR #4), a área d
 | 1     | CC-26 | Cronômetro que para na conclusão, mostra horas e, depois de um dia, "Aberto há N dias"; o relógio só atualiza enquanto algo na tela muda                                                          | **Concluída em 03/12** |
 | 2     | CC-27 | Aula completa: data, objetivos, conteúdo com subtítulos, listas e código, exemplo de código, desafios e laboratório da aula, materiais com link; página própria; editar e excluir (demo e remoto) | **Concluída em 03/12** |
 | 3     | CC-28 | Respostas da turma em Minhas turmas: por desafio, quem respondeu, a evidência e o código anexado, e as ações de revisão; o aluno pode anexar o código do rascunho ao registrar a conclusão        | Pendente               |
-| 4     | CC-29 | Laboratório: busca linear, seleção e inserção; vetor e alvo editáveis; o professor cria laboratórios da turma (algoritmo, vetor, perguntas, desafio associado) que os alunos veem (demo e remoto) | Pendente               |
+| 4     | CC-29 | Laboratório: busca linear, seleção e inserção; vetor e alvo editáveis; o professor cria laboratórios da turma (algoritmo, vetor, perguntas, desafio associado) que os alunos veem (demo e remoto) | **Concluída em 03/12** |
 
 ### Critérios de aceite
 

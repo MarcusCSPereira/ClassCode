@@ -1,4 +1,6 @@
 import { modules, problems as defaultCatalog } from '../lib/catalog';
+import { validateLabInput } from '../lib/labExperiments';
+import { visualLabs } from '../lib/visualLabs';
 import {
   belongsToClassroom,
   normalizeClassCode,
@@ -104,6 +106,11 @@ export function createDemoRepository(
     const classProblems = classroomProblemIds(catalog, state(), lesson.classroomId);
     if (
       validateLesson(lesson) ||
+      (lesson.labId &&
+        !visualLabs.some((l) => l.id === lesson.labId) &&
+        !state().labExperiments?.some(
+          (l) => l.id === lesson.labId && l.classroomId === lesson.classroomId,
+        )) ||
       !modules.some((module) => module.id === lesson.moduleId) ||
       (lesson.problemIds ?? []).some((pid) => !classProblems.has(pid))
     )
@@ -239,6 +246,55 @@ export function createDemoRepository(
     },
     async listLessons() {
       return visibleLessons(state());
+    },
+    async listLabExperiments() {
+      return (state().labExperiments ?? []).filter(
+        (lab) => state().role === 'teacher' || state().joinedClassIds.includes(lab.classroomId),
+      );
+    },
+    async saveLabExperiment(input) {
+      requireTeacher();
+      if (!state().classes.some((c) => c.id === input.classroomId))
+        throw new RepositoryError('owner_required');
+      const existing = input.id
+        ? state().labExperiments?.find((l) => l.id === input.id)
+        : undefined;
+      if (input.id && !existing) throw new RepositoryError('owner_required');
+      if (existing && existing.classroomId !== input.classroomId)
+        throw new RepositoryError('invalid_lab');
+      const error = validateLabInput(input);
+      if (
+        error ||
+        (input.problemId &&
+          !classroomProblemIds(catalog, state(), input.classroomId).has(input.problemId))
+      )
+        throw new RepositoryError('invalid_lab', error ?? undefined);
+      const lab = {
+        ...input,
+        id: existing?.id ?? crypto.randomUUID(),
+        title: input.title.trim(),
+        summary: input.summary.trim(),
+        predictionPrompt: input.predictionPrompt.trim(),
+        explanationPrompt: input.explanationPrompt.trim(),
+        values: [...input.values],
+      };
+      store.update((s) => ({
+        ...s,
+        labExperiments: existing
+          ? (s.labExperiments ?? []).map((l) => (l.id === lab.id ? lab : l))
+          : [...(s.labExperiments ?? []), lab],
+      }));
+      return lab.id;
+    },
+    async deleteLabExperiment(id) {
+      requireTeacher();
+      if (!state().labExperiments?.some((l) => l.id === id))
+        throw new RepositoryError('owner_required');
+      store.update((s) => ({
+        ...s,
+        labExperiments: s.labExperiments?.filter((l) => l.id !== id),
+        lessons: s.lessons.map((l) => (l.labId === id ? { ...l, labId: undefined } : l)),
+      }));
     },
     async publishLesson(input) {
       return saveLesson(input);

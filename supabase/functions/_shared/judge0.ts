@@ -42,6 +42,10 @@ export interface Judge0Config {
   authToken?: string;
   cpuTimeLimitSeconds?: number;
   memoryLimitKb?: number;
+  /** Bounds include response reading and all cases, not just the program's CPU time. */
+  requestTimeoutMs?: number;
+  executionTimeoutMs?: number;
+  pollIntervalMs?: number;
   fetchFn?: typeof fetch;
 }
 
@@ -113,6 +117,20 @@ function judge0Headers(baseUrl: string, apiKey?: string, authToken?: string): He
 }
 
 const withTrailingNewline = (value: string) => (value.endsWith('\n') ? value : `${value}\n`);
+const encodeText = (value: string) =>
+  btoa(Array.from(new TextEncoder().encode(value), (byte) => String.fromCharCode(byte)).join(''));
+
+function decodeOutput(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return value;
+  if (typeof value !== 'string') throw new Error('invalid_response');
+  try {
+    // Compilers and programs may emit bytes that are not valid UTF-8. Keep the diagnostic
+    // readable instead of asking Judge0 to serialize those bytes directly as JSON.
+    return new TextDecoder().decode(Uint8Array.from(atob(value), (char) => char.charCodeAt(0)));
+  } catch {
+    throw new Error('invalid_response');
+  }
+}
 
 /**
  * Runs the source against every case, stopping at the first failure. Only the stdout of
@@ -130,6 +148,7 @@ export async function runJudge0(
   const languageId = JUDGE0_LANGUAGE_IDS[submission.language];
   const createdAt = new Date().toISOString();
   const base = { id: submission.id, createdAt };
+  const deadline = Date.now() + (config.executionTimeoutMs ?? 60_000);
 
   if (!languageId || !submission.sourceCode?.trim())
     return { ...base, verdict: 'internal_error', stderr: 'Código-fonte ou linguagem inválida.' };
@@ -145,55 +164,94 @@ export async function runJudge0(
   let maxMemoryKb = 0;
   let passedCases = 0;
   let exampleStdout: string | undefined;
+  const failure = (message: string): SubmissionResult => ({
+    ...base,
+    verdict: 'internal_error',
+    passedCases,
+    totalCases: cases.length,
+    stderr: message,
+  });
+
+  async function request(url: string, init: RequestInit): Promise<Judge0SubmissionResponse> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('execution_timeout');
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        (async () => {
+          const response = await fetchFn(url, { ...init, signal: controller.signal });
+          if (!response.ok) throw new Error(`upstream_${response.status}`);
+          const data: unknown = await response.json();
+          if (!data || typeof data !== 'object' || Array.isArray(data))
+            throw new Error('invalid_response');
+          const submission = data as Judge0SubmissionResponse;
+          return {
+            ...submission,
+            stdout: decodeOutput(submission.stdout),
+            stderr: decodeOutput(submission.stderr),
+            compile_output: decodeOutput(submission.compile_output),
+          };
+        })(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => {
+              reject(new Error('execution_timeout'));
+              controller.abort();
+            },
+            Math.min(config.requestTimeoutMs ?? 10_000, remaining),
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   for (const testCase of cases) {
     let data: Judge0SubmissionResponse;
     try {
-      const response = await fetchFn(`${baseUrl}/submissions?base64_encoded=false&wait=true`, {
+      data = await request(`${baseUrl}/submissions?base64_encoded=true&wait=false`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          source_code: submission.sourceCode,
+          source_code: encodeText(submission.sourceCode),
           language_id: languageId,
-          stdin: withTrailingNewline(testCase.stdin),
-          expected_output: withTrailingNewline(testCase.expectedOutput),
+          stdin: encodeText(withTrailingNewline(testCase.stdin)),
+          expected_output: encodeText(withTrailingNewline(testCase.expectedOutput)),
           cpu_time_limit: cpuTimeLimit,
           memory_limit: memoryLimit,
         }),
       });
-      if (!response.ok)
-        return {
-          ...base,
-          verdict: 'internal_error',
-          passedCases,
-          totalCases: cases.length,
-          stderr: `Judge0 retornou HTTP ${response.status}.`,
-        };
-      data = (await response.json()) as Judge0SubmissionResponse;
-
-      // If the Judge0 instance queued the submission instead of waiting, poll by token.
-      let polls = 0;
-      while (data.status?.id && data.status.id <= 2 && data.token && polls < 10) {
-        polls += 1;
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        const pollResponse = await fetchFn(
-          `${baseUrl}/submissions/${encodeURIComponent(data.token)}?base64_encoded=false`,
+      // A normal asynchronous creation returns only a token, without a status.
+      const token = typeof data.token === 'string' && data.token.trim() ? data.token : null;
+      while (data.status?.id === undefined || data.status.id === 1 || data.status.id === 2) {
+        if (!token) throw new Error('invalid_response');
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new Error('execution_timeout');
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(config.pollIntervalMs ?? 300, remaining)),
+        );
+        data = await request(
+          `${baseUrl}/submissions/${encodeURIComponent(token)}?base64_encoded=true`,
           { method: 'GET', headers },
         );
-        if (!pollResponse.ok) break;
-        data = (await pollResponse.json()) as Judge0SubmissionResponse;
       }
+      if (!Number.isInteger(data.status.id) || data.status.id < 3 || data.status.id > 14)
+        throw new Error('invalid_response');
     } catch (error) {
-      return {
-        ...base,
-        verdict: 'internal_error',
-        passedCases,
-        totalCases: cases.length,
-        stderr:
-          error instanceof Error
-            ? `Não foi possível conectar ao Judge0: ${error.message}`
-            : 'Não foi possível conectar ao Judge0.',
-      };
+      const reason = error instanceof Error ? error.message : '';
+      return failure(
+        reason === 'execution_timeout'
+          ? 'O serviço de execução demorou demais para responder. Tente novamente; isso não indica erro na sua solução.'
+          : reason === 'upstream_429' || reason === 'upstream_503'
+            ? 'O serviço de execução está ocupado. Aguarde um pouco e tente novamente.'
+            : reason === 'upstream_401' || reason === 'upstream_403'
+              ? 'O serviço de execução não está autorizado. Avise o responsável pela aplicação.'
+              : reason === 'invalid_response' || error instanceof SyntaxError
+                ? 'O serviço de execução enviou uma resposta inválida. Tente novamente.'
+                : 'Não foi possível obter o resultado da execução. Verifique a conexão e tente novamente.',
+      );
     }
 
     const timeMs =
@@ -207,6 +265,10 @@ export async function runJudge0(
       exampleStdout = data.stdout;
 
     const verdict = mapJudge0Status(data.status?.id, memoryKb, memoryLimit);
+    if (verdict === 'internal_error')
+      return failure(
+        'O serviço não conseguiu avaliar o programa. Tente novamente; sua solução não foi marcada como incorreta.',
+      );
     if (verdict !== 'accepted')
       return {
         ...base,
@@ -214,8 +276,13 @@ export async function runJudge0(
         timeMs: maxTimeMs,
         memoryKb: maxMemoryKb,
         stdout: testCase.isExample ? (data.stdout ?? undefined) : exampleStdout,
-        stderr: data.stderr ?? data.message ?? undefined,
-        compileOutput: data.compile_output ?? undefined,
+        // Programs may echo a hidden input in stderr as well as stdout.
+        stderr: testCase.isExample
+          ? (data.stderr ?? undefined)
+          : verdict === 'runtime_error'
+            ? 'O programa falhou em um teste oculto. Confira os limites e os casos especiais do problema.'
+            : undefined,
+        compileOutput: verdict === 'compile_error' ? (data.compile_output ?? undefined) : undefined,
         passedCases,
         totalCases: cases.length,
       };

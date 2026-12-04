@@ -1,0 +1,19 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", nodesep=0.2, ranksep=0.28, pad=0.15];
+  node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", color="#555555", fontname="Arial", fontsize=11, margin="0.15,0.10"];
+  edge [color="#555555", fontname="Arial", fontsize=9, arrowsize=0.65];
+  prep [label="Professor prepara e publica o desafio"];
+  read [label="Estudante lê, formula estratégia e escreve código"];
+  work [label="Testa, consulta dica e/ou prevê passos visuais"];
+  result [label="Software apresenta retorno\nerro de solução ou falha do serviço"];
+  evidence [label="Estudante registra evidência\nconclusão autodeclarada"];
+  review [label="Professor lê e revisa a evidência"];
+  adjustment [label="Estudante recebe comentário e atualiza a evidência"];
+  close [label="Discussão e retomada do objetivo da aula"];
+  prep -> read -> work -> result;
+  result -> read [label="rever solução", constraint=false];
+  result -> evidence -> review;
+  review -> adjustment [label="pedido de ajuste"];
+  adjustment -> review [label="nova evidência", constraint=false];
+  review -> close [label="revisão concluída"];
+}

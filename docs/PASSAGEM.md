@@ -39,6 +39,113 @@ Copie o bloco abaixo para o topo da seção [Entradas](#entradas) e preencha.
 
 ## Entradas
 
+### 03/12/2026 · `codex/ambiente-completo-docker` · preparação do PR de integração
+
+**Feito**
+
+- Consolidada a entrega das aulas ilustradas, navegação por turma, laboratórios do professor, correções do judge e ambiente completo com Docker.
+- Fontes, figuras e DOCX do relatório acadêmico incluídos, mantendo o recorte histórico da avaliação de novembro e as evoluções posteriores neste diário.
+- Branch conferida com `origin/main` em `5cf82ec`; nenhum conflito ou atualização remota pendente nesta preparação. Arquivos de ambiente e backups locais ficam fora do versionamento.
+
+**Estado verificado**
+
+- Última validação do código: `npm run check` com 140 testes em 11 arquivos, `npm run test:e2e` com 48 execuções, `bash tests/test-db.sh` e `npm run test:local` aprovados.
+- Revisão no navegador do laboratório conectado, editor e avanço da prévia sem publicação; Docker saudável. `git diff --check` aprovado.
+
+**Próximo passo esperado**
+
+- Publicar o PR para `main`, acompanhar os jobs de qualidade e integrar após aprovação das verificações. Aplicações conectadas fora do ambiente local precisam aplicar as migrations novas antes de usar os laboratórios do professor.
+
+### 03/12/2026 · `codex/ambiente-completo-docker` · CC-29, laboratórios do professor
+
+**Feito**
+
+- Laboratório ampliado de dois para seis algoritmos: busca binária, busca linear, bubble sort, seleção, inserção e somas prefixadas. Vetor/alvo editáveis, exemplos com repetições, negativos, ordem inversa e alvo ausente, velocidade e seleção direta de quadros.
+- Professor cria, pré-visualiza, publica, edita e exclui experiências da turma, com orientação, perguntas e desafio associado opcional. Alunos matriculados abrem a experiência pelo laboratório, pela turma ou pela aula.
+- Persistência na demonstração e no Supabase; migration `202612030003_teacher_labs.sql`, contrato do repositório e validação de acesso/entrada. A aula só pode referenciar laboratório da própria turma; excluir limpa o vínculo das aulas.
+- Anotações separadas por pessoa, experiência, entrada e quadro; gravação imediata para preservar a última alteração ao recarregar. Entradas pessoais não modificam o laboratório publicado.
+- Controles da prévia não submetem o formulário; regressão verifica avanço e reinício antes da publicação explícita.
+- Manual em [AREA-DO-PROFESSOR.md](AREA-DO-PROFESSOR.md); CC-29 concluído em [ENTREGA-5.md](ENTREGA-5.md).
+
+**Estado verificado**
+
+- `npm run check`: 140 testes em 11 arquivos, TypeScript, build e bundle aprovados.
+- `npm run test:e2e`: 48 execuções aprovadas em computador e celular.
+- `bash tests/test-db.sh`: permissões, validação, vínculo com aula e exclusão aprovados.
+- `npm run test:local`: ciclo real do laboratório, acesso do aluno, recusa de escrita indevida, vínculo com aula, limpeza e judge 4/4 aprovados.
+- Migration aplicada ao Docker local. Os testes conectados removem somente os registros temporários que criaram.
+
+**Limites e continuidade**
+
+- As anotações do laboratório ficam no navegador e não alimentam o acompanhamento docente. A criação configura um dos seis algoritmos disponíveis.
+- Sem push ou deploy nesta etapa; demais itens do plano preservados.
+
+### 03/12/2026 · `codex/ambiente-completo-docker` · navegação por turma
+
+**Feito**
+
+- Nome e botão **Abrir turma** em Minhas turmas levam a `#classes/<id>`, com dados, aulas, listas e desafios daquela turma.
+- **Gerenciar aulas e desafios** abre `#teacher-content/<id>`, com seletor de turma, questões em todos os estados, exportação filtrada e turma selecionada nos formulários de criação.
+- Abertura de aulas/desafios preserva a origem para **Voltar à turma**. URLs filtradas sobrevivem à recarga; IDs indisponíveis não mostram conteúdos de outras turmas.
+- Instruções atualizadas em [AREA-DO-PROFESSOR.md](AREA-DO-PROFESSOR.md). Sem alterações de banco.
+
+**Estado verificado**
+
+- `npm run check`: TypeScript, 134 testes em 11 arquivos, build e inspeção do bundle aprovados.
+- `npm run test:e2e`: 44 execuções aprovadas, incluindo quatro novas em `tests/classrooms.spec.ts` para professor e aluno, computador e celular.
+- `npm run local:up`: aplicação reconstruída e saudável com dados preservados.
+
+**Continuidade**
+
+- A versão local está em `http://127.0.0.1:5173/#classes`. Nenhum commit, push ou deploy realizado nesta etapa.
+
+### 03/12/2026 · `codex/ambiente-completo-docker` · aulas completas e ilustradas
+
+**Feito**
+
+- Seis aulas de exemplo reescritas com pré-requisitos, objetivos, explicações passo a passo, código, testes de fronteira, erros frequentes, exercícios e respostas comentadas. Desafios relacionados da própria turma e materiais oficiais vinculados.
+- Seis ilustrações originais em `public/lessons/`, textos em `content/lessons/` e gerador em `scripts/build-lesson-content.mjs`.
+- Leitura com índice de tópicos, estimativa de tempo, imagens com legenda e alternativa textual, tabelas e respostas recolhidas. Editor orienta a marcação; renderização continua sem injetar HTML.
+- Migration `202612030002_enrich_lessons.sql` aplicada no Supabase local e aplicação Docker reconstruída. Ela atualiza somente as seis aulas de exemplo; outras aulas são preservadas.
+- Orientações de manutenção e exemplos de marcação em [AREA-DO-PROFESSOR.md](AREA-DO-PROFESSOR.md).
+
+**Estado verificado**
+
+- `npm run check`: 134 testes em 11 arquivos, TypeScript, build e inspeção do bundle aprovados.
+- `npm run test:e2e`: 40 execuções aprovadas, incluindo imagem carregada, tabela e abertura de resposta em computador e celular.
+- `bash tests/test-db.sh`: aprovado com a nova migration.
+- Exemplos Python executados, com comparações independentes para busca binária, troco e seleção de atividades. Aula conectada e seis ilustrações revisadas no navegador.
+
+**Continuidade**
+
+- Para visualizar: `npm run local:up` e acessar uma aula da turma. O conteúdo já está no banco local; mudanças futuras devem usar o editor ou outra migration, sem reescrever a aplicada.
+- Nenhum deploy ou push realizado. A atualização das aulas não altera o relatório acadêmico já entregue.
+
+### 03/12/2026 · `codex/ambiente-completo-docker` · atualização local e ambiente completo
+
+**Feito**
+
+- `main` atualizada por avanço direto até `5cf82ec`, incluindo aulas completas, listas, dados de exemplo e correções dos fluxos. A integração está nesta branch, baseada nessa `main`.
+- Alterações locais de 25/11 e arquivos de relatório preservados. Backup anterior à atualização mantido no stash `codex: backup local antes de atualizar ambiente completo 2026-12-03`. Conflitos de `ProblemPage` resolvidos mantendo o cronômetro novo e o cancelamento do judge; registros de passagem dos dois lados mantidos.
+- Supabase CLI 3.5.0 fixada nas dependências; `Dockerfile`, `compose.yaml` e comandos `local:up`, `local:down` e `local:status`.
+- Supabase em containers com 13 migrations aplicadas e dados fictícios carregados; aplicação em container próprio, no modo conectado. `.env.docker.local` gerado e ignorado pelo Git, somente com configuração pública do navegador.
+- Teste de integração `npm run test:local` e instruções em [AMBIENTE-LOCAL.md](AMBIENTE-LOCAL.md).
+
+**Estado verificado**
+
+- `npm run check`: 131 testes em 11 arquivos, TypeScript, build e verificação de casos ocultos aprovados.
+- `npm run test:e2e`: 40 execuções aprovadas (20 cenários, computador e celular), incluindo aulas completas e listas.
+- `bash tests/test-db.sh`: asserções aprovadas no banco temporário.
+- `npm run test:local`: sessões reais de professora e aluna, turmas, aulas, listas, questões, acompanhamento restrito, judge autenticado com casos do banco (4/4) e recusa de acesso anônimo.
+- `local:up` repetido com volumes existentes: nenhuma migration reaplicada ou dado apagado; web reconstruída e saudável.
+- Interface conectada conferida com a conta fictícia de Mariana: duas turmas, quatro aulas publicadas, oito desafios publicados e quatro listas. Página de aulas e desafios aberta no navegador.
+
+**Limites e continuidade**
+
+- Ambiente de desenvolvimento, sem deploy na nuvem. O Judge0 utilizado pelo executor é externo e exige internet.
+- Os relatórios já gerados permanecem no recorte anterior; esta atualização não reescreve os documentos acadêmicos.
+- Para continuar: Docker aberto e `npm run local:up`. Para parar sem apagar dados: `npm run local:down`.
+
 ### 03/12/2026 · `feat/entrega-5-aulas-laboratorios` · Franco Borba (com Claude Code) · Entrega 5, fatia 2 / CC-27
 
 **Itens do backlog:** CC-27 (concluído no código; falta a verificação completa, ver abaixo).
@@ -108,6 +215,47 @@ Copie o bloco abaixo para o topo da seção [Entradas](#entradas) e preencha.
 **Bloqueios**
 
 - Nenhum para as fatias 2 a 4. Homologar no Supabase real continua dependendo da decisão E1.
+
+### 25/11/2026 · `codex/judge-apresentacao` · Marcus Pereira com assistência do Codex
+
+**Itens do backlog:** revisão corretiva de CC-22 e dos retornos de CC-14 para a apresentação de 25/11. Sem ampliação para CC-23.
+
+**Feito**
+
+- Submissão assíncrona e acompanhamento de respostas só com token; prazo de requisição e de execução total, sem devolver fila ou processamento como resultado final.
+- Transporte com codificação Base64. Reproduzido erro HTTP 400 do Judge0 público ao ler diagnóstico de compilação com `base64_encoded=false`; a consulta codificada corrigiu o retorno.
+- Validação das respostas no navegador, mensagens de indisponibilidade, cancelamento de pedidos obsoletos e limpeza do resultado ao executar novamente, editar ou trocar linguagem.
+- Validação docente impede edição ou publicação durante a execução e não reutiliza o resultado anterior.
+- Proteção também do `stderr` de casos ocultos; autenticação e leitura de casos remotos têm prazo e resposta JSON de falha.
+- Comandos `npm run apresentacao` e `npm run test:judge:live`; instruções no README e em JUDGE-API.
+
+**Estado verificado**
+
+- `npm run check`: TypeScript, 118 testes, build e checagem de ausência das amostras de casos ocultos no bundle aprovados.
+- `npm run test:e2e`: 34 execuções aprovadas, em computador e celular. Inclui descarte de resposta após troca da linguagem e validação docente bloqueada durante o pedido.
+- `npm run test:judge:live`: sete cenários aprovados contra o Judge0 público pelo servidor local. Python, C++17 e Java aceitos em 4/4 casos; resposta incorreta em caso oculto, compilação, execução e tempo retornam seus respectivos resultados.
+- Conferência adicional na interface com serviço real: Python aceito em 4/4 e C++ exibindo diagnóstico de compilação. Capturas em `output/validacao-judge/`.
+- Não repetido o teste de banco, pois não houve alteração de SQL nem de regras de acesso. Não houve implantação da função em Supabase real.
+
+**Decisões tomadas**
+
+- Falha de conexão, fila ou diagnóstico não marca a solução do aluno como incorreta. A espera tem limite e permite nova tentativa.
+- A apresentação local utiliza servidor Vite e serviço externo real; não oferece execução irrestrita dentro do processo web nem simula resultados para a demonstração.
+- O relatório final já entregue preserva o recorte da versão de 24/11. As correções posteriores e seus novos resultados constam desta entrada e de VALIDACAO.
+
+**Ficou de fora / limites conhecidos**
+
+- O site estático não hospeda o servidor. Uso remoto autenticado continua exigindo Supabase configurado e publicação da função.
+- Resultado verificado persistente e limite de frequência por estudante continuam no escopo de CC-23. A revisão não declara essas funcionalidades concluídas.
+
+**Próximo passo esperado**
+
+1. Para o ensaio local, abrir `http://127.0.0.1:4173` com `npm run apresentacao` em execução. Repetir o teste real caso a rede ou o provedor mude.
+2. Para publicação remota, configurar e homologar a função e as contas em projeto Supabase; depois executar CC-23.
+
+**Bloqueios**
+
+- Nenhum para a apresentação local validada. A publicação remota depende do ambiente Supabase e das credenciais do operador.
 
 ### 24/11/2026 · `feat/entrega-4-professor` · Franco Borba (com Claude Code) · Entrega 4, fatia 4 / CC-25
 

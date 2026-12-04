@@ -12,6 +12,7 @@ import type {
   ProblemStatus,
   ProblemTest,
 } from '../lib/types';
+import type { LabExperiment, LabExperimentInput } from '../lib/labExperiments';
 
 export interface UserProfile {
   id: string;
@@ -82,10 +83,13 @@ export type RepositoryErrorCode =
   | 'invalid_problem'
   | 'invalid_problem_list'
   | 'invalid_lesson'
+  | 'invalid_lab'
   | 'invalid_evidence'
   | 'report_required'
   | 'invalid_review';
 const messages: Record<RepositoryErrorCode, string> = {
+  invalid_lab:
+    'Revise o laboratório: escolha um algoritmo, de 1 a 16 inteiros entre -999 e 999, um alvo válido para buscas e um desafio da própria turma.',
   report_required: 'O aluno ainda não registrou a conclusão deste desafio.',
   invalid_review: 'Para pedir um ajuste, escreva um comentário de até 1000 caracteres.',
   authentication_required: 'Entre novamente para continuar.',
@@ -131,6 +135,9 @@ export interface ClassCodeRepository {
   getProblemForEdit(problemId: string): Promise<EditableProblem>;
   setProblemStatus(problemId: string, status: ProblemStatus): Promise<void>;
   listLessons(): Promise<Lesson[]>;
+  listLabExperiments(): Promise<LabExperiment[]>;
+  saveLabExperiment(input: LabExperimentInput): Promise<string>;
+  deleteLabExperiment(id: string): Promise<void>;
   /** Kept for compatibility; the editor uses saveLesson. */
   publishLesson(lesson: NewLesson): Promise<string>;
   /** Creates a lesson or edits an owned one; its classroom never changes. */

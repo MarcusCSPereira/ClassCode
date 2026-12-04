@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Braces,
   CheckCircle2,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
 import { belongsToClassroom, shortDay } from '../lib/domain';
 import type { Classroom, Lesson, ProblemList } from '../lib/types';
 import type { ProblemSummary } from '../data/repository';
+import type { LabExperiment } from '../lib/labExperiments';
 
 function formatDueDate(iso?: string) {
   if (!iso) return null;
@@ -31,6 +33,12 @@ export default function ClassesPage({
   onAnnounce,
   onRotateInvite,
   remote = false,
+  selectedClassroomId,
+  onOpenClass,
+  onBack,
+  onManageContent,
+  labExperiments,
+  onOpenLab,
 }: {
   teacher: boolean;
   classes: Classroom[];
@@ -45,27 +53,63 @@ export default function ClassesPage({
   /** Shown on classes whose invite code the teacher can see, that is, their own. */
   onRotateInvite?: (c: Classroom) => void;
   remote?: boolean;
+  selectedClassroomId?: string;
+  onOpenClass: (classroom: Classroom) => void;
+  onBack: () => void;
+  onManageContent: (classroom: Classroom) => void;
+  labExperiments: LabExperiment[];
+  onOpenLab: (id: string) => void;
 }) {
+  const selected = classes.find((c) => c.id === selectedClassroomId);
+  if (selectedClassroomId && !selected)
+    return (
+      <section className="empty card">
+        <GraduationCap size={30} />
+        <h1>Turma indisponível</h1>
+        <p>Esta turma não está entre as suas turmas.</p>
+        <button className="button secondary" onClick={onBack}>
+          Voltar às minhas turmas
+        </button>
+      </section>
+    );
   return (
     <>
+      {selected && (
+        <button className="text-button back-button" onClick={onBack}>
+          <ArrowLeft size={16} /> Voltar às minhas turmas
+        </button>
+      )}
       <div className="page-title">
         <div>
-          <div className="eyebrow">CONHECIMENTO SE CONSTRÓI EM CONJUNTO</div>
-          <h1>Seu espaço em turma.</h1>
+          <div className="eyebrow">
+            {selected ? 'MINHAS TURMAS' : 'CONHECIMENTO SE CONSTRÓI EM CONJUNTO'}
+          </div>
+          <h1>{selected?.name ?? 'Seu espaço em turma.'}</h1>
           <p>
-            {teacher
-              ? 'Consulte os convites, as aulas e os desafios de cada turma.'
-              : 'Acesse as aulas e os desafios publicados para a sua turma.'}
+            {selected
+              ? `${selected.teacher} · ${selected.term}`
+              : teacher
+                ? 'Consulte os convites, as aulas e os desafios de cada turma.'
+                : 'Acesse as aulas e os desafios publicados para a sua turma.'}
           </p>
         </div>
-        <button className="button primary" onClick={onPrimaryAction}>
-          <Plus size={17} /> {teacher ? 'Criar turma' : 'Entrar em uma turma'}
-        </button>
+        {selected && teacher && selected.code ? (
+          <button className="button primary" onClick={() => onManageContent(selected)}>
+            Gerenciar aulas e desafios <ChevronRight size={17} />
+          </button>
+        ) : (
+          !selected && (
+            <button className="button primary" onClick={onPrimaryAction}>
+              <Plus size={17} /> {teacher ? 'Criar turma' : 'Entrar em uma turma'}
+            </button>
+          )
+        )}
       </div>
-      <div className="class-grid">
-        {classes.map((c) => {
+      <div className={selected ? 'class-detail' : 'class-grid'}>
+        {(selected ? [selected] : classes).map((c) => {
           const classroomLessons = lessons.filter((lesson) => lesson.classroomId === c.id);
           const classroomLists = problemLists.filter((list) => list.classroomId === c.id);
+          const classroomProblems = all.filter((p) => belongsToClassroom(p, c.id));
           return (
             <section className="card classroom-card" key={c.id}>
               <div className="classroom-top">
@@ -74,7 +118,14 @@ export default function ClassesPage({
                 </span>
                 <span className="badge neutral">{c.term}</span>
               </div>
-              <h2>{c.name}</h2>
+              {!selected && (
+                <h2>
+                  <button className="classroom-name" onClick={() => onOpenClass(c)}>
+                    {c.name}
+                    <ChevronRight size={19} />
+                  </button>
+                </h2>
+              )}
               <p>
                 {c.teacher}{' '}
                 <span>· {remote ? 'Ambiente conectado' : 'Ambiente de demonstração'}</span>
@@ -105,6 +156,19 @@ export default function ClassesPage({
                   onClick={() => onRotateInvite(c)}
                 >
                   <RefreshCw size={14} /> Gerar novo código
+                </button>
+              )}
+              <p className="classroom-summary">
+                {classroomLessons.length} aulas · {classroomLists.length} listas ·{' '}
+                {classroomProblems.length} desafios publicados
+              </p>
+              {!selected && (
+                <button
+                  className="button secondary classroom-open"
+                  aria-label={`Abrir turma ${c.name}`}
+                  onClick={() => onOpenClass(c)}
+                >
+                  Abrir turma <ChevronRight size={16} />
                 </button>
               )}
               <div className="class-challenges">
@@ -159,22 +223,45 @@ export default function ClassesPage({
               </div>
               <div className="class-challenges">
                 <strong>Desafios da turma</strong>
-                {all
-                  .filter((p) => belongsToClassroom(p, c.id))
-                  .map((p) => (
-                    <button key={p.id} onClick={() => onOpenProblem(p)}>
-                      <span>{p.title}</span>
+                {classroomProblems.map((p) => (
+                  <button key={p.id} onClick={() => onOpenProblem(p)}>
+                    <span>{p.title}</span>
+                    <ChevronRight size={16} />
+                  </button>
+                ))}
+                {!classroomProblems.length && (
+                  <p className="helper">O primeiro desafio ainda será publicado.</p>
+                )}
+              </div>
+              <div className="class-challenges">
+                <strong>Laboratórios da turma</strong>
+                {labExperiments
+                  .filter((l) => l.classroomId === c.id)
+                  .map((l) => (
+                    <button key={l.id} onClick={() => onOpenLab(l.id)}>
+                      <span>{l.title}</span>
                       <ChevronRight size={16} />
                     </button>
                   ))}
-                {!all.some((p) => belongsToClassroom(p, c.id)) && (
-                  <p className="helper">O primeiro desafio ainda será publicado.</p>
+                {!labExperiments.some((l) => l.classroomId === c.id) && (
+                  <p className="helper">Nenhum laboratório publicado.</p>
                 )}
               </div>
             </section>
           );
         })}
       </div>
+      {!classes.length && (
+        <section className="empty card">
+          <GraduationCap size={30} />
+          <h2>Nenhuma turma por aqui ainda.</h2>
+          <p>
+            {teacher
+              ? 'Crie uma turma para organizar suas aulas e desafios.'
+              : 'Entre em uma turma com o código recebido do professor.'}
+          </p>
+        </section>
+      )}
       {!remote && (
         <div className="info-strip">
           <CircleHelp size={19} />

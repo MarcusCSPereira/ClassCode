@@ -1,5 +1,69 @@
 # Validação da base inicial
 
+## Laboratórios do professor e novos exemplos — 03/12/2026
+
+- `npm run check`: TypeScript, 140 testes em 11 arquivos, build e inspeção de casos ocultos aprovados.
+- `npm run test:e2e`: 48 execuções aprovadas em computador e celular. Os novos cenários percorrem os seis algoritmos, entrada inválida, repetidos, negativos, alvo ausente, vetor de 16 elementos sem alargar a página, prévia, publicação, edição, aula associada, acesso do aluno, anotações após recarga e exclusão.
+- `bash tests/test-db.sh`: aprovado, com testes de leitura por matrícula, negação a aluno/outro professor/anônimo, validação dos limites e da ordenação, vínculo restrito à turma e limpeza da associação ao excluir.
+- `npm run test:local`: sessões reais no Supabase local; laboratório criado e editado pelo professor, lido pelo aluno, associado a uma aula e excluído com limpeza do vínculo. Escrita por aluno e por outro professor recusada. Os dados temporários são removidos. Judge autenticado também passou (4/4).
+- Migration `202612030003_teacher_labs.sql` aplicada ao banco local; frontend em Docker. Os exemplos são gerados a partir da entrada por algoritmos predefinidos, sem executar código arbitrário.
+
+As respostas de previsão e explicação continuam pessoais neste navegador, separadas por identidade, laboratório, entrada e quadro. A persistência ocorre ao digitar, antes de uma recarga imediata poder interromper a gravação. A atualização de dados em segundo plano não reinicia a animação se a configuração do laboratório não mudou.
+
+A prévia dentro do editor tem controles que não enviam o formulário. A regressão E2E avança e reinicia a animação, confere que o editor continua aberto e só então publica pelo botão dedicado.
+
+## Navegação por turma — 03/12/2026
+
+- `npm run check`: TypeScript, 134 testes em 11 arquivos, build e inspeção de casos ocultos aprovados.
+- `npm run test:e2e`: 44 execuções aprovadas, computador e celular. Quatro execuções novas verificam abertura pelo nome e pelo botão, isolamento entre duas turmas, aulas/listas/desafios, retorno ao filtro, recarga, criação com a turma selecionada, exportação filtrada e IDs indisponíveis.
+- `npm run local:up`: aplicação Docker reconstruída e saudável, preservando os dados. Nenhuma migration de banco necessária para esta mudança.
+
+O filtro é parte do endereço e usa apenas turmas disponíveis para o usuário. Uma turma indisponível não abre a visão de todas as turmas por engano. Professores mantêm o gerenciamento; alunos recebem o conteúdo já autorizado pelo repositório.
+
+## Aulas completas e ilustradas — 03/12/2026
+
+- `npm run check`: TypeScript, 134 testes em 11 arquivos, build e inspeção de casos ocultos aprovados.
+- `npm run test:e2e`: 40 execuções aprovadas em computador e celular. O fluxo de aulas verifica imagem carregada, tabela, abertura da resposta comentada, edição, acesso do aluno, laboratório e largura da página.
+- `bash tests/test-db.sh`: asserções de banco aprovadas com a nova migration.
+- `npm run local:up`: migration de enriquecimento aplicada, web reconstruída e saudável. Banco conferido: seis aulas com três objetivos cada, conteúdo ampliado e desafios da mesma turma vinculados.
+- Exemplos Python executados: conversão e fronteiras, soma, fatorial e delimitadores; busca binária comparada com busca linear em 150 casos; troco comparado com busca em largura em 150 casos; seleção de atividades comparada com todas as combinações em 50 casos. Nove blocos de código compilados sem erro.
+- Revisão visual no navegador: aula conectada com índice, imagem, legenda e tabelas; seis ilustrações conferidas sem sobreposição de textos. As imagens são arquivos SVG originais incluídos no build.
+
+O enriquecimento atinge apenas as seis aulas de exemplo identificadas na migration. Textos do professor criados fora dessas aulas são preservados. Fontes e instruções de edição estão em [AREA-DO-PROFESSOR.md](AREA-DO-PROFESSOR.md).
+
+## Ambiente conectado em Docker — 03/12/2026
+
+Código remoto atualizado até `5cf82ec`, com as correções locais do judge preservadas na branch `codex/ambiente-completo-docker`.
+
+| Verificação             | Resultado                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `npm run check`         | TypeScript, 131 testes em 11 arquivos, build e amostras de casos ocultos no bundle aprovados.                |
+| `npm run test:e2e`      | 40 execuções aprovadas, computador e celular.                                                                |
+| `bash tests/test-db.sh` | Asserções aprovadas no PostgreSQL temporário.                                                                |
+| `npm run local:up`      | Supabase e web em Docker, migrations e dados de exemplo carregados, serviços saudáveis.                      |
+| Repetição de `local:up` | Sem migrations pendentes; dados preservados e web saudável.                                                  |
+| `npm run test:local`    | Login com sessão real, perfis, turmas, aulas, listas, questões, restrições e execução autenticada aprovados. |
+
+O teste conectado autentica a professora Mariana e a aluna Ana, confere os recursos publicados, recusa leitura do acompanhamento por aluno ou outro professor, executa Conversor de minutos pela função `judge-submit` usando os casos do banco (4/4) e recusa a execução anônima. O judge usa o provedor externo real; as demais dependências estão no Supabase local em Docker. Não é uma implantação de produção.
+
+Na interface, foram conferidos o painel da professora conectada e a página de aulas e desafios, com aulas, listas, rascunhos, questões publicadas e arquivadas das turmas autorizadas.
+
+## Revisão do judge para a apresentação de 25/11/2026
+
+Branch `codex/judge-apresentacao`, baseada na Entrega 4. Esta verificação é posterior ao recorte do relatório acadêmico, que descreve a versão de 24/11.
+
+- `npm run check`: TypeScript, 118 testes em nove arquivos, build e inspeção de casos ocultos no bundle aprovados.
+- `npm run test:e2e`: 34 execuções aprovadas (17 cenários em computador e celular), incluindo resultado obsoleto e proteção da validação do professor durante o pedido.
+- `npm run test:judge:live`: sete cenários reais pelo servidor local e Judge0 público, sem respostas simuladas: soma em Python, C++17 e Java (4/4 cada); resposta incorreta após passar pelo exemplo público (1/4); erro de compilação; erro de execução; limite de tempo.
+- Interface com execução real: editor Python → aceito 4/4; troca para C++ remove o resultado anterior; programa inválido → diagnóstico legível de compilação. Capturas em `output/validacao-judge/`.
+- Regressões automatizadas para token sem status, token omitido nas consultas seguintes, fila demorada, conexão sem resposta, falha na consulta, diagnóstico com bytes inválidos em UTF-8, respostas HTTP/JSON inválidas, cancelamento e proteção de saídas de erro em casos ocultos.
+
+Defeito reproduzido no serviço real: a consulta do diagnóstico de C++ com `base64_encoded=false` respondeu HTTP 400 e solicitou `base64_encoded=true`. Após corrigir a codificação do envio e da consulta, o teste recebeu `compile_error` e o diagnóstico apareceu na tela.
+
+Limites: nenhum deploy ou teste de sessão real no Supabase; nenhum SQL alterado. O teste real depende da conexão e da disponibilidade do provedor, e é executado explicitamente, separado do CI. Persistência de vereditos e quotas por aluno continuam fora desta revisão. O GitHub Pages permanece estático; para a apresentação validada, iniciar `npm run apresentacao` e abrir `http://127.0.0.1:4173`.
+
+## Registro histórico de 02/11/2026
+
 Data: 02/11/2026. Este relatório cobre a demonstração e a fundação de banco, não uma implantação institucional concluída.
 
 **Resultado da primeira execução no GitHub:** [Quality aprovado](https://github.com/MarcusCSPereira/ClassCode/actions/runs/41504696808), com build, 10 testes de domínio, 8 cenários E2E (quatro em cada viewport) e verificações de banco. Todos passaram sem retries.

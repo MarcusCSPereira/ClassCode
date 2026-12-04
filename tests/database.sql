@@ -405,4 +405,5 @@ do $$ begin
 end; $$;
 select public.test_assert(public.join_classroom(:'new_code')=:'imported_cid'::uuid,'the new invite works');
 reset role;
+\ir lab-database.sql
 select 'Database assertions passed' as result;

@@ -46,6 +46,35 @@ const problemPayload = {
 };
 
 describe('supabaseRepository', () => {
+  it('transporta laboratórios e recusa entradas inválidas recebidas do servidor', async () => {
+    const lab = {
+      id: 'lab-1',
+      classroomId: 'class-1',
+      title: 'Busca',
+      algorithmId: 'binary',
+      moduleId: 'search',
+      values: [1, 3, 5],
+      target: 3,
+      summary: 'Encontre o alvo.',
+      predictionPrompt: 'Qual metade?',
+      explanationPrompt: 'Por que descartar?',
+    };
+    const rpc = vi.fn().mockResolvedValue({ data: [lab], error: null });
+    const repo = createSupabaseRepository({ rpc });
+    expect(await repo.listLabExperiments()).toEqual([lab]);
+    rpc.mockResolvedValueOnce({ data: 'lab-1', error: null });
+    expect(await repo.saveLabExperiment({ ...lab, algorithmId: 'binary' })).toBe('lab-1');
+    expect(rpc).toHaveBeenLastCalledWith('save_lab_experiment', { payload: lab });
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await repo.deleteLabExperiment('lab-1');
+    expect(rpc).toHaveBeenLastCalledWith('delete_lab_experiment', { lid: 'lab-1' });
+    rpc.mockResolvedValueOnce({ data: [{ ...lab, values: [5, 1] }], error: null });
+    await expect(repo.listLabExperiments()).rejects.toThrow(/inválida/);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'invalid_lab' } });
+    await expect(repo.saveLabExperiment({ ...lab, algorithmId: 'binary' })).rejects.toMatchObject({
+      code: 'invalid_lab',
+    });
+  });
   it('converte o payload de my_activity para ActivityRow[]', () => {
     expect(parseActivityRowsPayload(activityPayload)).toEqual([
       {

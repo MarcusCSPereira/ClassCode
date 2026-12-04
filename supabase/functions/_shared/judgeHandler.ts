@@ -102,7 +102,11 @@ export async function handleJudgeRequest(
 
   let userId: string | null = null;
   if (deps.authenticate) {
-    userId = await deps.authenticate(authorization);
+    try {
+      userId = await deps.authenticate(authorization);
+    } catch {
+      return { status: 503, body: { error: 'authentication_unavailable' } };
+    }
     if (!userId) return { status: 401, body: { error: 'authentication_required' } };
   }
 
@@ -117,14 +121,18 @@ export async function handleJudgeRequest(
   if (cases.length === 0) return { status: 422, body: { error: 'no_test_cases' } };
 
   const run = deps.run ?? runJudge0;
-  const result = await run(
-    {
-      id: request.idempotencyKey ?? crypto.randomUUID(),
-      language: request.language,
-      sourceCode: request.sourceCode,
-    },
-    cases,
-    deps.judge0,
-  );
-  return { status: 200, body: result };
+  try {
+    const result = await run(
+      {
+        id: request.idempotencyKey ?? crypto.randomUUID(),
+        language: request.language,
+        sourceCode: request.sourceCode,
+      },
+      cases,
+      deps.judge0,
+    );
+    return { status: 200, body: result };
+  } catch {
+    return { status: 502, body: { error: 'execution_unavailable' } };
+  }
 }

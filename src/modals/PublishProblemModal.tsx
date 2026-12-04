@@ -50,6 +50,7 @@ export default function PublishProblemModal({
             <label>
               Linguagem da solução
               <select
+                disabled={running}
                 value={language}
                 onChange={(e) => {
                   setLanguage(e.target.value as Language);
@@ -64,6 +65,7 @@ export default function PublishProblemModal({
             <label>
               Solução de referência
               <textarea
+                disabled={running}
                 className="mono"
                 rows={8}
                 value={source}
@@ -81,6 +83,7 @@ export default function PublishProblemModal({
               onClick={async () => {
                 setRunning(true);
                 setError('');
+                setResult(null);
                 try {
                   setResult(
                     await judge.submit({
@@ -135,7 +138,7 @@ export default function PublishProblemModal({
           <button
             type="button"
             className="button primary"
-            disabled={!accepted || publishing}
+            disabled={!accepted || publishing || running}
             onClick={() => void publish()}
           >
             <Send size={16} /> Publicar para a turma
@@ -143,7 +146,7 @@ export default function PublishProblemModal({
           <button
             type="button"
             className="text-button"
-            disabled={publishing}
+            disabled={publishing || running}
             onClick={() => void publish()}
           >
             Publicar sem validar

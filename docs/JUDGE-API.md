@@ -4,6 +4,23 @@ O botão **Executar código** da tela de prática envia a solução do aluno par
 
 Histórico: a primeira versão (16/11) foi feita por HerculesDraycon. A Entrega 4 (24/11, fatia 1) moveu os casos para o servidor, tornou o endereço configurável e ligou o modo remoto à Edge Function. O motivo está em [ENTREGA-4.md](ENTREGA-4.md#2-diagnóstico).
 
+## Apresentação de 25/11/2026
+
+Inicie a aplicação com `npm run apresentacao` e abra http://127.0.0.1:4173. Esse comando mantém o servidor local que encaminha as execuções ao Judge0; precisa de conexão com o serviço. O site do GitHub Pages continua sendo uma publicação estática e não ganha execução de código apenas com a atualização dos arquivos.
+
+Com o servidor aberto, `npm run test:judge:live` verifica **execuções reais**, fora da suíte automática: soma em Python, C++17 e Java; resposta incorreta em caso oculto; erro de compilação; erro durante a execução; limite de tempo. O comando falha se o resultado não corresponder ao esperado. Pode-se definir `CLASSCODE_TEST_URL` para outro servidor local de teste. Ele usa apenas programas e dados de teste e não exige contas de estudantes.
+
+Correções desta revisão:
+
+- Criação assíncrona com `wait=false`, seguida de consultas pelo token, inclusive quando a resposta inicial não contém `status`. O token é preservado se uma consulta posterior o omitir.
+- Código, entrada e saída esperada enviados com `base64_encoded=true`; saídas e diagnósticos decodificados no servidor. Na instância pública, um erro de C++ foi reproduzido com HTTP 400 ao consultar o diagnóstico sem essa codificação. A correção foi conferida com execução real.
+- Prazo de 10 segundos por chamada ao Judge0 e de 60 segundos para o conjunto de casos. Fila que excede o prazo produz indisponibilidade, nunca um resultado definitivo “Na fila” ou uma penalidade de tempo do programa. O navegador encerra o pedido em 75 segundos; autenticação e leitura de casos remotos têm prazo de 10 segundos por chamada.
+- Respostas incompletas, HTML e vereditos desconhecidos são recusados com mensagem legível. Falhas de rede, excesso de solicitações e indisponibilidade são diferenciadas de erro na solução.
+- Nova execução limpa o resultado anterior. Editar o código ou trocar linguagem cancela o pedido pendente no navegador e descarta sua resposta. A validação do professor bloqueia edição e publicação enquanto executa.
+- Saídas de erro de programas em casos ocultos também permanecem privadas: o programa pode escrever a entrada em `stderr`, além de `stdout`. O diagnóstico de compilação continua disponível.
+
+O contrato de criação e consulta segue a [documentação oficial do Judge0 CE](https://ce.judge0.com/#submissions-submission-post).
+
 ## Como funciona
 
 ```mermaid
@@ -34,15 +51,17 @@ flowchart LR
 
 `POST` com JSON `{ problemId, language: "python" | "java" | "cpp", sourceCode, idempotencyKey? }`. O código-fonte vai até 64 KB.
 
-| Status  | Corpo                                                                                          | Mensagem na tela                                                                |
-| ------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 200     | `{ id, verdict, passedCases, totalCases, timeMs, memoryKb, stdout?, stderr?, compileOutput? }` | Veredito traduzido                                                              |
-| 400     | `invalid_submission_payload`                                                                   | O código enviado é inválido ou grande demais                                    |
-| 401     | `authentication_required`                                                                      | Entre novamente                                                                 |
-| 403     | `problem_not_accessible`                                                                       | Você não tem acesso aos testes deste desafio                                    |
-| 404/405 | (rota inexistente)                                                                             | O serviço de execução não foi encontrado; confira a função e o `VITE_JUDGE_URL` |
-| 422     | `no_test_cases`                                                                                | Este desafio ainda não tem casos de teste                                       |
-| 502     | `cases_unavailable`                                                                            | O serviço falhou; tente novamente                                               |
+| Status  | Corpo                                                                                          | Mensagem na tela                                                    |
+| ------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 200     | `{ id, verdict, passedCases, totalCases, timeMs, memoryKb, stdout?, stderr?, compileOutput? }` | Veredito traduzido                                                  |
+| 400     | `invalid_submission_payload`                                                                   | O código enviado é inválido ou grande demais                        |
+| 401     | `authentication_required`                                                                      | Entre novamente                                                     |
+| 403     | `problem_not_accessible`                                                                       | Você não tem acesso aos testes deste desafio                        |
+| 404/405 | (rota inexistente)                                                                             | O serviço não está disponível nesta publicação; avise o responsável |
+| 422     | `no_test_cases`                                                                                | Este desafio ainda não tem casos de teste                           |
+| 429     | (limite de solicitações)                                                                       | Aguarde um pouco antes de executar novamente                        |
+| 502     | `cases_unavailable` ou `execution_unavailable`                                                 | Não foi possível obter o resultado; tente novamente                 |
+| 503     | `authentication_unavailable` ou serviço indisponível                                           | Serviço indisponível no momento                                     |
 
 ## Para onde o navegador envia
 

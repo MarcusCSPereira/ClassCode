@@ -33,6 +33,7 @@ async function authenticate(authorization: string | null): Promise<string | null
   if (!authorization?.startsWith('Bearer ')) return null;
   const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { Authorization: authorization, apikey: anonKey },
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) return null;
   const user = (await response.json()) as { id?: unknown };
@@ -48,6 +49,7 @@ async function loadCases(problemId: string, userId: string | null): Promise<Test
       Authorization: `Bearer ${serviceKey}`,
     },
     body: JSON.stringify({ pid: problemId, requester: userId }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
     const error = (await response.json().catch(() => ({}))) as { message?: string; code?: string };

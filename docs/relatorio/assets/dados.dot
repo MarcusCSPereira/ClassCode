@@ -1,0 +1,20 @@
+digraph G {
+  graph [rankdir=TB, bgcolor="white", nodesep=0.25, ranksep=0.38, pad=0.18];
+  node [shape=box, style="rounded,filled", fillcolor="#f5f5f5", color="#555555", fontname="Arial", fontsize=11, margin="0.14,0.1"];
+  edge [color="#555555", fontname="Arial", fontsize=9, arrowsize=0.7];
+  p [label="Usuários\nidentidade e papel"];
+  c [label="Turmas\nprofessor responsável"];
+  e [label="Matrículas\nvínculo do estudante com a turma"];
+  q [label="Questões\nobjetivo e situação"];
+  t [label="Tentativas\nestudante, questão e início"];
+  h [label="Leituras de dicas\nprimeiro acesso, registro restrito"];
+  r [label="Conclusões\nexplicação entregue pelo estudante"];
+  v [label="Revisões\nsituação e comentário do professor"];
+  tests [label="Testes da questão\nentradas e saídas, acesso restrito"];
+  hints [label="Dicas da questão\ntexto e regras de liberação"];
+  p -> c [label="1:N proprietário"]; p -> e [label="1:N estudante"];
+  c -> e [label="1:N"]; c -> q [label="1:N"];
+  q -> t [label="1:N"]; p -> t [label="1:N",style=dashed];
+  q -> tests [label="1:N"]; q -> hints [label="1:N"];
+  t -> h [label="1:N"]; t -> r [label="0..1"]; r -> v [label="0..1"];
+}
